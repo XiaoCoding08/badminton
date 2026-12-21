@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 base=/opt/shuttle-deploy
 if [[ ${1:-} != --system ]]; then
-  for tool in git node npm systemctl flock ss; do
+  for tool in git node npm systemctl flock ss timeout; do
     command -v "$tool" >/dev/null || { echo "未找到 $tool"; exit 1; }
   done
   node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if (major<22||major===22&&minor<13) process.exit(1)' ||
@@ -58,7 +58,7 @@ StateDirectory=shuttle-build-%i
 StateDirectoryMode=0755
 Environment=PATH=/opt/shuttle-deploy/bin:/usr/bin:/bin
 ExecStart=/opt/shuttle-deploy/build.sh %i
-TimeoutStartSec=30min
+TimeoutStartSec=45min
 Nice=12
 CPUQuota=100%
 MemoryMax=1200M
