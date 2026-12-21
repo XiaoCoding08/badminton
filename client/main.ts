@@ -1,0 +1,510 @@
+import {loadArtwork} from './artwork'
+import {Room} from './room'
+import {playStrike,playThunder} from './racketAudio'
+import Phaser from 'phaser'
+import './style.css'
+import './selection.css'
+import {Court,DETAIL} from './game'
+import {rallyBoost,WIN_SCORE,OVERDRIVE} from '../shared/match'
+import {type Level} from '../shared/partner'
+import {heroes} from '../shared/roster'
+import {Selection,type Mode} from './selection'
+import {feeds,speeds,type Settings} from '../shared/practice'
+import {machinePreview} from './machine'
+import './practice.css'
+
+const court=new Court()
+const el=(q:string)=>document.querySelector<HTMLElement>(q)!
+const main=el('main')
+const bindings = [
+  ['KeyA','KeyD','KeyW','KeyJ','KeyK','KeyL'],
+  ['ArrowLeft','ArrowRight','ArrowUp','KeyO','KeyP','KeyI']
+]
+const names=[['A','D','W','J','K','L'],['←','→','↑','O','P','I']]
+const caps = new Map<string,HTMLElement>()
+for(const cap of document.querySelectorAll<HTMLElement>('aside kbd[data-code]')){
+  caps.set(cap.dataset.code!,cap)
+}
+const settings=el('.partner')
+const drill:Settings={feed:'clear',speed:'normal'}
+machinePreview(el('#feedSetup canvas') as HTMLCanvasElement)
+const controls: Array<()=>void>=[]
+for(const panel of document.querySelectorAll<HTMLElement>('.feedControls')){
+  function options<K extends keyof Settings>(name:K,label:string,items:Record<Settings[K],string>){
+    const row=document.createElement('div'),group=document.createElement('div')
+    row.append(label,group)
+    group.className='choice'
+    group.setAttribute('role','group')
+    group.setAttribute('aria-label',label)
+    for(const key of Object.keys(items) as Settings[K][]){
+      const button=document.createElement('button')
+      button.textContent=items[key]
+      button.onclick=()=>{
+        drill[name]=key
+        controls.forEach(refresh=>refresh())
+        if(!court.atMenu&&court.practice){
+          court.practice.configure(drill)
+          court.report()
+        }
+        beep(730,.07)
+      }
+      controls.push(()=>button.setAttribute('aria-pressed',String(drill[name]===key)))
+      group.append(button)
+    }
+    panel.append(row)
+  }
+  options('feed','球路',feeds)
+  options('speed','速度',speeds)
+}
+controls.forEach(refresh=>refresh())
+let difficulty: Level = 'easy'
+const difficulties: Record<Level,string> = { easy:'轻松', normal:'标准', hard:'挑战' }
+for(const level of Object.keys(difficulties) as Level[]){
+  const button=document.createElement('button')
+  button.textContent=difficulties[level]
+  button.setAttribute('aria-pressed',String(difficulty===level))
+  button.onclick=()=>{
+    if(!court.partner)return
+    difficulty=level
+    court.partner.level=level
+    settings.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+  }
+  settings.querySelector('.choice')!.append(button)
+}
+let audio:AudioContext|undefined, muted=false
+function unlock(){
+  if(!muted&&window.AudioContext){
+    audio??=new AudioContext()
+    if(audio.state==='suspended')void audio.resume()
+  }
+}
+function beep(hz:number,duration:number,delay=0,end=hz){
+  if(muted||!audio)return
+  const osc=audio.createOscillator(),amp=audio.createGain()
+  const start=audio.currentTime+delay
+  osc.type='triangle'
+  osc.frequency.setValueAtTime(hz,start)
+  osc.frequency.exponentialRampToValueAtTime(end,start+duration)
+  amp.gain.setValueAtTime(.16,start)
+  amp.gain.exponentialRampToValueAtTime(.001,start+duration)
+  osc.connect(amp).connect(audio.destination)
+  osc.start(start)
+  osc.stop(start+duration)
+}
+court.playEffect=(e,impact)=>{
+  if(impact){
+    if(!muted&&audio)playStrike(audio,impact.kind,impact.x)
+    if(impact.overdrive){
+      beep(172,.25,0,48)
+      beep(810,.08,.015,190)
+    }
+    if(impact.recoil)beep(128,.17,0,44)
+    if(court.practice||e!=='win'&&e!=='point')return
+  }
+  if(e==='awaken'&&court.match.players.some(p=>p.hero==='engineer'&&p.transform)){
+    for(let i=0;i<3;i++)beep(135+i*78,.10,i*.055,410+i*110)
+    beep(125,.23,.155,55)
+  }else if(e==='awaken'&&court.match.players.some(p=>p.hero==='magician'&&p.transform)){
+    ;[523,659,784,1047,1568].forEach((hz,i)=>beep(hz,.19,i*.045))
+  }else if(e==='awaken'||e==='strike'||e==='shock'){
+    if(!muted&&audio)playThunder(audio,e)
+  }else if(e==='charged'){
+    beep(988,.24)
+    beep(1319,.32,.08)
+  }else if(e==='win'||e==='point'){
+    const notes=e==='win'?[523,659,784,1047,784,1047]:[659,988]
+    notes.forEach((n,i)=>beep(n,.3,.105+i*.11))
+  }else if(e==='jump')beep(220,.10,0,440)
+  else if(e==='miss')beep(110,.06)
+}
+function toggle(id:string,active:boolean,title:string){
+  const btn=el(id)
+  btn.classList.toggle('toggled',active)
+  btn.title=title
+  btn.setAttribute('aria-label',title)
+}
+el('#audio').onclick=()=>{
+  muted=!muted
+  toggle('#audio',muted,muted?'打开音效':'关闭音效')
+  unlock()
+  beep(784,.19)
+}
+type Destination=Mode|'home'
+let mode:Mode='solo'
+let previous:Destination='home'
+let target:Destination='solo'
+let dialog='',first:0|1=0
+const music=el('#bgm') as HTMLAudioElement
+music.volume=.22
+let musicEnabled=true
+let interacted=false
+function syncMusic(){
+  if(!musicEnabled || document.hidden || ['pause','reset','switch','away'].includes(dialog)){
+    music.pause()
+    return
+  }
+  if(interacted && music.paused){
+    void music.play().catch((error:DOMException)=>{
+      if(error.name==='AbortError')return
+      // A blocked play() is retried on the next user gesture.
+      el('#music').title='点击播放背景音乐 · Arcade Run'
+    })
+  }
+}
+function startMusic(){
+  interacted=true
+  syncMusic()
+}
+el('#music').onclick=()=>{
+  musicEnabled=!musicEnabled
+  toggle('#music',!musicEnabled,musicEnabled?'关闭背景音乐 · Arcade Run':'播放背景音乐 · Arcade Run')
+  el('#music').setAttribute('aria-pressed',String(musicEnabled))
+  startMusic()
+}
+document.addEventListener('click',e=>{
+  if(e.target instanceof Element && !e.target.closest('#music,#audio'))startMusic()
+})
+document.addEventListener('visibilitychange',syncMusic)
+const down=new Set<string>()
+function startLocal(){
+  court.restart(first,mode==='solo'?difficulty:null,mode==='practice'?drill:undefined)
+}
+const selection=new Selection(([one,two],full)=>{
+  court.fullRage=full
+  court.lineup=[one.hero,two.hero]
+  endSelection()
+  startLocal()
+  syncMode()
+},choice=>room.preview(choice),choice=>room.lock(choice),()=>switchMode(mode==='online'?previous:'home'),()=>{
+  unlock()
+  beep(850,.1)
+})
+function showMenu(){
+  court.online=null
+  court.setMenu(true)
+  main.classList.add('home')
+  el('#live').textContent=''
+}
+function beginSelection(side:0|1=0){
+  modal('')
+  showMenu()
+  main.classList.add('picking')
+  setPracticeUI(mode==='practice')
+  selection.show(mode,side)
+  document.title='羽球对决 · 选择角色'
+}
+function hideSelection(){
+  selection.hide()
+  main.classList.remove('picking')
+}
+function endSelection(){
+  hideSelection()
+  court.setMenu(false)
+  main.classList.remove('home')
+  release()
+}
+const room=new Room({
+  select:beginSelection,
+  picked:(choice,locked)=>selection.remote(choice,locked),
+  lobby(){
+    hideSelection()
+    showMenu()
+    modal('room')
+    syncMode()
+    document.title='羽球对决 · 好友联机'
+  },
+  start(session){
+    endSelection()
+    court.online=session
+    modal('')
+    court.restart(0,null)
+    syncMode()
+  },
+  exit:()=>switchMode(previous),
+  away(blocked){
+    if(!court.online||court.match.phase==='over')return
+    if(blocked)modal('away')
+    else if(dialog==='away')modal('')
+  },
+  waiting(me,other){
+    if(dialog!=='over')return
+    el('#action').textContent=me?'等待好友…':other?'好友已准备 · 再来一局':'再来一局'
+  }
+})
+function setPracticeUI(active:boolean){
+  main.classList.toggle('training',active)
+  el('header .feedControls').hidden=!active
+  el('#guideLabel').textContent=active?'练习操作':'对战操作'
+}
+function syncMode(){
+  const online=mode==='online'
+  const connected=!!court.online
+  settings.hidden=mode!=='solo'
+  setPracticeUI(mode==='practice')
+  for(const m of ['solo','practice','duo','online'])el('#'+m).setAttribute('aria-pressed',String(mode===m))
+  el('#pause').hidden=el('#reset').hidden=online
+  el('#leave').hidden=!connected
+  document.title=court.atMenu?'羽球对决':'羽球对决 · '+el('#'+mode).textContent
+}
+syncMode()
+function release(){
+  down.clear()
+  caps.forEach(k=>k.classList.remove('pressed'))
+  court.clearKeys()
+}
+function playerName(side:number){
+  if(court.online)return side===court.online.side?'你':'好友'
+  return court.partner ? (side===1?'电脑':'你') : (side+1)+'P'
+}
+function switchMode(next:Destination){
+  if(next==='online')previous=court.atMenu?'home':mode
+  hideSelection()
+  mode=next==='home'?'solo':next
+  first=0
+  if(next==='online')return room.open()
+  room.close()
+  if(next!=='home')return beginSelection()
+  showMenu()
+  modal('')
+  syncMode()
+}
+function chooseMode(next:Destination){
+  if(next===mode)return
+  target=next
+  const m=court.match
+  if((court.online&&m.phase!=='over')||
+    (mode!=='online'&&m.phase!=='over'&&(m.phase!=='ready'||court.practice?.total||m.players.some(p=>p.points))))modal('switch')
+  else switchMode(next)
+}
+for(const name of ['solo','practice','duo','online'] as const)el('#'+name).onclick=()=>chooseMode(name)
+el('#leave').onclick=()=>chooseMode(previous)
+el('#home').onclick=()=>chooseMode('home')
+
+const modes=['solo','practice','online'] as const
+const menuButtons=Array.from(document.querySelectorAll<HTMLButtonElement>('#modes button:not([hidden])'))
+let selected=0
+function selectMode(index:number){
+  selected=(index+menuButtons.length)%menuButtons.length
+  menuButtons.forEach((button,i)=>button.classList.toggle('selected',i===selected))
+}
+menuButtons.forEach((button,i)=>{
+  button.onfocus=()=>selectMode(i)
+  button.onpointermove=()=>{
+    if(selected!==i)selectMode(i)
+  }
+  button.onclick=()=>{
+    if(!el('#loading').hidden)return
+    unlock()
+    beep(660,.16)
+    beep(990,.2,.07)
+    switchMode(modes[i])
+  }
+})
+let beachSelected=false
+el('#venue').onclick=()=>{
+  beachSelected=!beachSelected
+  court.setVenue(beachSelected?'beach':'arena')
+  el('#venue span').textContent=beachSelected?'海滨球场':'奥运赛场'
+  unlock()
+  beep(520,.1)
+}
+function menuKey(e:KeyboardEvent){
+  if(e.repeat)return
+  if(['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)){
+    e.preventDefault()
+    selectMode(selected+(['KeyW','ArrowUp'].includes(e.code)?-1:1))
+    menuButtons[selected].focus()
+  }else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    e.preventDefault()
+    el('#venue').click()
+  }else if(e.code==='Enter'&&(!(e.target instanceof HTMLButtonElement)||menuButtons.includes(e.target))){
+    e.preventDefault()
+    menuButtons[selected].click()
+  }
+}
+function modal(kind:string){
+  dialog=kind
+  syncMusic()
+  release()
+  court.frozen=!!kind
+  const over=kind==='over',reset=kind==='reset',change=kind==='switch',away=kind==='away'
+  el('#shade').hidden=!kind||kind==='room'
+  toggle('#pause',!!kind,over?'再来一局':kind?'继续比赛':'暂停 (Esc)')
+  if(!kind||kind==='room')return
+  const m=court.match
+  el('#shade h2').textContent=over?playerName(m.server)+' 获胜！':
+    change?(target==='home'?'返回主菜单？':court.online?'离开房间？':'切换到'+el('#'+target).textContent+'？'):reset?'重新开始？':'比赛暂停'
+  el('#shade p').textContent=over?court.orderedPlayers.map(p=>p.points).join('  :  ')+'　最长回合 '+m.best+' 拍':
+    away?'双方回到游戏页面后自动继续':change&&court.online?'离开后需要重新开房':
+    reset||change?'本局比分将清零':mode==='duo'?'先得 '+WIN_SCORE+' 分获胜\n1P 按 W 起跳，J 扣杀，K 吊球\n2P 按 ↑ 起跳，O 扣杀，P 吊球':
+    '先得 '+WIN_SCORE+' 分获胜\n按 W 起跳，高点按 J 扣杀或按 K 吊球'
+  if(mode==='practice'){
+    if(kind==='pause')el('#shade h2').textContent='练习暂停'
+    el('#shade p').textContent=reset||change?'本次练习统计将清零':
+      'A / D 移动　W 起跳　J 高远球或扣杀　K 吊球或挡网\n黄圈标记来球落点，回球落进对场算成功。\n球路和速度可随时调整，从下一球生效。'
+  }else if(kind==='pause'){
+    const tips=[...new Set(m.players.map(p=>p.hero==='engineer'?'机械师强化三次扣杀，接球会被击退并减速。':p.hero==='magician'?'魔术师下三次回球，每拍分出两颗幻影，只有真球能击回。':'帝君下三次回球，每拍随机落雷，命中眩晕 0.45 秒。'))]
+    el('#shade p').textContent+='\n怒气满 100 按 L 开大'+(mode==='duo'?'，2P 按 I':'')+'。\n'+tips.join('\n')+
+      '\n回球 +6，完美扣杀再 +4，精准挡网再 +6。\n得分 +8，失分 +15。'
+  }
+  if(kind==='pause'&&mode!=='practice')el('#shade p').textContent+='\n在身前抢高点，地面高远球压底线，吊球贴网。\n起跳到最高点时，在身前击球可打出完美扣杀。\n迎球挡网能反击，勉强救球只能挑到中场。\n每 4 拍球速提高 2%，最高提高 8%。'
+  el('#cancel').hidden=!(reset||change||over)
+  el('#cancel').textContent=over?(court.online?'离开房间':'重新选人'):'继续比赛'
+  el('#action').textContent=over?'再来一局':change?(target==='home'?'返回主菜单':court.online?'离开房间':'切换模式'):reset?'重新开始':away?'离开房间':'继续比赛'
+  if(mode==='practice'){
+    el('#cancel').textContent='继续练习'
+    if(kind==='pause')el('#action').textContent='继续练习'
+  }
+}
+function action(){
+  if(dialog==='switch')return switchMode(target)
+  if(dialog==='away')return switchMode(previous)
+  if(dialog==='pause')return modal('')
+  if(dialog==='over'&&court.online)return room.rematch()
+  if(dialog==='over'||dialog==='reset'){
+    first=dialog==='over'?(first?0:1):0
+    modal('')
+    startLocal()
+  }
+}
+el('#cancel').onclick=()=>dialog==='over'?switchMode(court.online?previous:mode):modal('')
+el('#action').onclick=action
+function pause(){
+  if(dialog==='room')return switchMode(previous)
+  if(dialog==='switch')return modal('')
+  if(mode!=='online'&&dialog!=='over')modal(dialog?'':'pause')
+}
+el('#pause').onclick=()=>dialog==='over'?action():pause()
+el('#reset').onclick=()=>court.match.phase==='over'?action():modal('reset')
+function expand(on:boolean){
+  main.classList.toggle('expanded',on)
+  toggle('#full',on,on?'退出全屏':'全屏')
+}
+el('#full').onclick=async()=>{
+  if(document.fullscreenElement)await document.exitFullscreen()
+  else if(main.classList.contains('expanded'))expand(false)
+  else try{await document.documentElement.requestFullscreen()}catch{expand(true)}
+}
+document.addEventListener('fullscreenchange',()=>expand(!!document.fullscreenElement))
+court.report=()=>{
+  if(court.atMenu)return
+  const m=court.match
+  const b=m.ball
+  const contact=el('#contact')
+  const placement=b.quality==='placed' ? (b.drop?'贴网快吊':'高远压底') : ''
+  const shot=placement || (b.quality==='perfect' ? (b.smash?'完美扣杀':'精准挡网') :
+    b.quality==='weak' ? '被动挑球' : b.quality==='low' ? '低点扣杀' : b.smash ? '扣杀' : '')
+  const skill=b.skill?heroes[b.skill]:null
+  const feedback=b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
+  contact.style.borderColor=skill?.color??''
+  const meters=el('#meters')
+  const practice=court.practice,stats=el('#practiceStats')
+  stats.hidden=!practice
+  if(practice){
+    meters.hidden=true
+    const {total,good,streak,record,result,feed}=practice
+    const values=[good+' / '+total,total?Math.round(100*good/total)+'%':'—',streak,record]
+    stats.querySelectorAll('b').forEach((node,i)=>node.textContent=String(values[i]))
+    const hint=el('#hint')
+    hint.className='combo'
+    const loading=m.phase==='ready'
+    hint.textContent=loading?'下一球 · '+feeds[feed]:m.last===1?'来球 · '+feeds[feed]:'已击回'
+    contact.textContent=loading?result||'准备接球':m.last===0?feedback||(b.drop?'吊球':'高远球'):''
+    contact.hidden=!contact.textContent
+    contact.className=loading?(!total?'':result==='回球成功'?'block':'weak'):b.quality
+    el('#live').textContent=hint.textContent+' '+contact.textContent+' 成功回球 '+good+' / '+total
+    return
+  }
+  meters.hidden=dialog==='room'
+  court.orderedPlayers.forEach((p,i)=>{
+    const bar=meters.children[i] as HTMLElement
+    const key=court.online?(p.side===court.online.side?'L':'好友'):i===1&&court.partner?'电脑':names[i][5]
+    bar.dataset.side=String(p.side)
+    bar.className=(p.charges?'active':p.rage===100?'ready':'')+(p.stun?' stun':p.slow?' slow':'')
+    bar.style.setProperty('--amount',(p.charges?p.charges*100/3:p.rage)+'%')
+    const hero=heroes[p.hero??'storm']
+    if(!i)el('#skillKey').textContent=hero.skill
+    bar.children[0].textContent=(p.side+1)+'P '+hero.name
+    bar.children[1].textContent=p.stun?'眩晕 · 无法行动':p.knock?'击退':p.slow?'减速 · '+OVERDRIVE.slowPercent+'%':p.charges?hero.skill+' × '+p.charges:
+      p.rage===100?(key.length===1?'按 '+key+' 开大':'怒气已满'):'怒气 '+p.rage
+  })
+  contact.hidden=m.phase!=='play'||!feedback
+  contact.textContent=feedback
+  contact.className=b.skill==='magician'?'normal':b.quality==='perfect' && b.drop ? 'block' : b.quality
+  const hint=el('#hint')
+  hint.classList.toggle('combo',m.phase==='play')
+  const boost=rallyBoost(m.rally)
+  hint.classList.toggle('fast',m.phase==='play' && boost>=6)
+  const net=court.online
+  const who=net?('左侧 '+(net.side+1)+'P · '):''
+  const reason=m.reason==='落地'&&placement ? placement : m.ball.smash&&m.reason==='下网'?'扣杀下网':m.reason
+  hint.innerHTML=m.timeStop?'':m.phase==='ready'&&net?
+    who+(m.server===net.side?'按 <kbd>J</kbd> 发球':'等待好友发球'):
+    m.phase==='ready'?
+    (m.server===1&&court.partner?'电脑发球':'按 <kbd>'+names[m.server][3]+'</kbd> 发球'):
+    m.phase==='point'?'<b>'+playerName(m.server)+' 得分</b> '+reason:
+    m.phase==='play'&&boost?m.rally+' 拍连击 <b>球速 +'+boost+'%</b>':''
+  el('#live').textContent=court.orderedPlayers.map(p=>p.points).join(' 比 ')+' '+hint.textContent+(contact.hidden?'':' '+feedback)
+  if(m.phase==='over')modal('over')
+}
+function move(){
+  bindings.forEach(([left,right],i)=>{
+    if(i===1&&mode!=='duo')return
+    court.inputs[i].dir=court.view.direction(Number(down.has(right))-Number(down.has(left)))
+  })
+}
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+  if(e.code==='Escape'&&!e.repeat){
+    if(main.classList.contains('expanded')){if(!document.fullscreenElement)expand(false)}
+    else if(selection.visible)el('#pickBack').click()
+    else if(dialog==='room'||!court.atMenu)pause()
+    return
+  }
+  if(selection.visible)return selection.key(e)
+  if(dialog==='room')return
+  if(court.atMenu)return menuKey(e)
+  if(mode==='practice'&&e.code==='Space'){
+    e.preventDefault()
+    if(!e.repeat&&(!dialog||dialog==='pause'))pause()
+    return
+  }
+  if(dialog&&e.code==='Enter'&&!e.repeat&&!(e.target instanceof HTMLButtonElement)){action();return}
+  if(dialog)return
+  const side=bindings[0].includes(e.code)?0:1
+  if(side===1&&(mode!=='duo'||!bindings[1].includes(e.code)))return
+  e.preventDefault()
+  if(e.repeat)return
+  unlock()
+  startMusic()
+  down.add(e.code)
+  move()
+  const k=bindings[side].indexOf(e.code)
+  if(k<3||mode!=='duo')caps.get(e.code)?.classList.add('pressed')
+  if(k===2)court.inputs[side].jump=true
+  if(k===5&&mode!=='practice')court.inputs[side].ultimate=true
+  if(k===3||k===4)court.inputs[side].shot=k===3?'clear':'drop'
+})
+window.addEventListener('keyup',e=>{
+  down.delete(e.code)
+  caps.get(e.code)?.classList.remove('pressed')
+  move()
+})
+window.addEventListener('blur',()=>{
+  if(court.atMenu)return
+  release()
+  const m=court.match
+  if(mode!=='online' && !dialog && (court.practice||m.phase==='play' || (court.partner && m.server===1 && m.phase!=='over')))modal('pause')
+})
+async function boot(){
+  const status=el('#loading')
+  await loadArtwork(status)
+  selection.preparePortraits()
+  status.textContent='正在加载球场…'
+  new Phaser.Game({
+    type:Phaser.CANVAS,width:480*DETAIL,height:252*DETAIL,parent:'court',pixelArt:true,
+    scene:[court],audio:{noAudio:true},input:{keyboard:false,touch:false,mouse:false},
+    loader:{maxParallelDownloads:4,maxRetries:3},banner:false
+  })
+}
+void boot()

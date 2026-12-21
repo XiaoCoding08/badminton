@@ -1,0 +1,174 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Match, NET, empty } from '../shared/match.ts'
+import { OnlineMatch } from '../shared/online.ts'
+
+function attack(shot, side=1, jumpAt=75) {
+  const m=new Match(1-side)
+  for(let tick=0;tick<=109;tick++){
+    const inputs=[empty(),empty()]
+    if(tick===0)inputs[1-side].shot='clear'
+    if(tick===jumpAt)inputs[side].jump=true
+    if(tick===109)inputs[side].shot=shot
+    m.step(inputs)
+  }
+  return m
+}
+
+function land(m) {
+  let ticks=0
+  while(m.phase==='play' && ticks<200){
+    m.step([empty(),empty()])
+    ticks++
+  }
+  assert.equal(m.reason,'落地')
+  assert.equal(m.players[m.last].points,1)
+  return ticks
+}
+
+test('the same jump and racket posture allow a deep smash or a short slice on either side',()=>{
+  for(const side of [0,1]){
+    const hard=attack('clear',side,84), soft=attack('drop',side,84)
+    assert.deepEqual(hard.events,['smash'])
+    assert.deepEqual(soft.events,['drop'])
+    const p=hard.players[side], q=soft.players[side]
+    assert.ok(p.height>40)
+    assert.deepEqual([p.height,p.angle,p.swing],[q.height,q.angle,q.swing])
+    assert.equal(hard.ball.x,soft.ball.x)
+    assert.equal(hard.ball.y,soft.ball.y)
+    assert.ok(Math.abs(soft.ball.vx/hard.ball.vx-1)<.15)
+    assert.ok(land(hard)<land(soft))
+    assert.ok(Math.abs((hard.ball.x-NET)*p.facing-159)<1)
+    assert.ok(Math.abs((soft.ball.x-NET)*q.facing-26)<1)
+  }
+})
+
+test('a defender must move up to cover the slice, with normal early swing assistance',()=>{
+  for(const move of [false,true]){
+    const m=attack('drop')
+    for(let n=1;n<=120 && m.last===1 && m.phase==='play';n++){
+      m.step([{dir:move&&n>48&&n<=88?1:0,shot:n===90?'clear':undefined},empty()])
+    }
+    if(move){
+      assert.equal(m.rally,3)
+      assert.equal(m.last,0)
+    } else assert.equal(m.players[1].points,1)
+  }
+})
+
+test('both peers observe a guest slice and agree on the winner',()=>{
+  const host=new OnlineMatch(0,0,packet=>guest.receive(structuredClone(packet)))
+  const guest=new OnlineMatch(1,0,packet=>host.receive(structuredClone(packet)))
+  const hits=[[],[]]
+  for(let tick=0;tick<240;tick++){
+    const g=guest.step({dir:0,jump:tick===75,shot:tick===109?'drop':undefined})
+    const h=host.step(tick===0?{dir:0,shot:'clear'}:empty())
+    if(h.rally===2&&h.events.includes('drop'))hits[0].push(tick)
+    if(g.rally===2&&g.events.includes('drop'))hits[1].push(tick)
+  }
+  for(const list of hits)assert.equal(list.length,1)
+  for(const {state} of [host,guest]){
+    assert.equal(state.players[1].points,1)
+    assert.equal(state.ball.quality,'placed')
+    assert.ok(Math.abs(state.ball.x-214)<1)
+  }
+})
+
+test('the same late contact can drop safely but forcing a smash hits the net',()=>{
+  for(const shot of ['clear','drop']){
+    const m=new Match()
+    for(let tick=0;tick<=123;tick++){
+      m.step([{dir:0,shot:tick===0?'clear':undefined},
+        {dir:0,jump:tick===75,shot:tick===123?shot:undefined}])
+    }
+    if(shot==='drop'){
+      assert.equal(m.ball.drop,true)
+      assert.equal(m.players[1].recovery,0)
+      land(m)
+    }else{
+      assert.equal(m.ball.smash,true)
+      for(let i=0;i<80&&m.phase==='play';i++)m.step([empty(),empty()])
+      assert.equal(m.reason,'下网')
+      assert.equal(m.players[0].points,1)
+    }
+  }
+})
+
+test('a high shuttle behind the attacker produces a midcourt sitter',()=>{
+  const m=new Match()
+  for(let tick=0;tick<=109;tick++){
+    m.step([{dir:0,shot:tick===0?'clear':undefined},
+      {dir:tick>50&&tick<=68?-1:0,jump:tick===75,shot:tick===109?'clear':undefined}])
+  }
+  assert.equal(m.ball.smash,false)
+  assert.ok(m.players[1].recovery>0)
+  land(m)
+  assert.ok(Math.abs(m.ball.x-(NET-96))<1)
+})
+
+test('a short block punishes a stationary attacker, but forward recovery saves it',()=>{
+  for(const move of [false,true]){
+    const m=attack('clear')
+    for(let tick=1;tick<=180 && m.phase==='play' && m.rally<4;tick++){
+      m.step([{dir:0,shot:tick===55?'drop':undefined},
+        {dir:move&&tick>106&&tick<=146?-1:0,shot:tick===148?'drop':undefined}])
+      if(tick===55){
+        assert.equal(m.ball.drop,true)
+        assert.equal(m.ball.quality,'perfect')
+      }
+      if(tick===65){
+        assert.equal(m.players[1].height,0)
+        assert.ok(m.players[1].recovery>0)
+      }
+    }
+    assert.equal(m.players[1].recovery,0)
+    if(move)assert.equal(m.rally,4)
+    else {
+      assert.equal(m.players[0].points,1)
+      assert.ok(Math.abs(m.ball.x-NET-38)<1)
+    }
+  }
+})
+
+test('a perfectly timed jump drives the same high shuttle faster and steeper on both sides',()=>{
+  for(const side of [0,1]){
+    const normal=attack('clear',side,84), perfect=attack('clear',side)
+    assert.equal(normal.ball.quality,'normal')
+    assert.equal(perfect.ball.quality,'perfect')
+    assert.ok(Math.abs(perfect.ball.vx)>Math.abs(normal.ball.vx))
+    assert.ok(perfect.ball.vy/Math.abs(perfect.ball.vx)>normal.ball.vy/Math.abs(normal.ball.vx))
+    assert.ok(land(perfect)<land(normal)*.9)
+    assert.ok(Math.abs((perfect.ball.x-NET)*perfect.players[side].facing-142)<1)
+  }
+})
+
+test('a last-second scoop forces a half-court lift and creates a real follow-up smash',()=>{
+  for(const shot of ['clear','drop']){
+    const m=attack('clear')
+    for(let n=1;n<=67;n++)m.step([{dir:0,shot:n===67?shot:undefined},empty()])
+    assert.deepEqual(m.events,['clear'])
+    assert.equal(m.ball.quality,'weak')
+    assert.equal(m.ball.drop,false)
+    if(shot==='clear'){
+      land(m)
+      assert.ok(Math.abs(m.ball.x-NET-96)<1)
+    }else{
+      for(let n=1;n<=90;n++){
+        m.step([empty(),{dir:m.players[1].x>315?-1:0,jump:n===53,shot:n===90?'clear':undefined}])
+      }
+      assert.deepEqual(m.events,['smash'])
+      assert.equal(m.ball.quality,'perfect')
+    }
+  }
+})
+
+test('a full-stretch running save floats up while a balanced drop stays short',()=>{
+  for(const run of [0,-1]){
+    const m=new Match()
+    m.step([{dir:0,shot:'clear'},empty()])
+    Object.assign(m.ball,{x:316,y:165,vx:1,vy:1})
+    m.step([empty(),{dir:run,shot:'drop'}])
+    assert.equal(m.ball.quality,run?'weak':'normal')
+    assert.equal(m.ball.drop,!run)
+  }
+})

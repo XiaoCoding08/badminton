@@ -1,0 +1,41 @@
+main:not(.training) :is(#practiceKey,#feedSetup,#feedTips),.home :is(#practiceStats,header .feedControls),
+.training :is(.mode,#serveKey,.control:has([data-code=KeyL])),
+.training #selection :is(.fighter:nth-child(2),.versus,.fighterName.rival,.skillBar,.station:last-child){display:none}
+#practiceKey kbd{font:800 1.4cqw/1 sans-serif;padding:0 .45cqw}
+.training .showdown{background:repeating-linear-gradient(125deg,#1c519224 0 1.2cqh,transparent 1.2cqh 3.6cqh),linear-gradient(125deg,#081e53 58%,#073952)}
+.training .fighter:first-child{clip-path:polygon(0 0,99% 0,92% 42%,94% 40%,84% 100%,0 100%)}
+.training .pickDeck{display:flex;justify-content:center;gap:13cqh}
+.training .station{order:1}
+#feedSetup{
+  position:absolute;inset:13% 2% 2% 54%;height:41%;display:flex;gap:1.8cqh;align-items:center;
+  justify-content:center
+}
+#feedSetup canvas{width:26%;filter:drop-shadow(0 .75cqh #040b29)}
+#feedSetup .feedControls{width:66%;display:grid;gap:3cqh;transform:skewX(-7deg);font-size:2.9cqh;letter-spacing:.12em;font-weight:900}
+#feedSetup .choice{margin-top:.85cqh;display:flex;border:.35cqh solid #91c9ff;background:#07193d;border-radius:0;font-size:2.42cqh;box-shadow:0 .6cqh #041029}
+#selection #feedSetup button{flex:auto;padding:1.5cqh .54cqh;line-height:1.22;background:transparent;letter-spacing:0}
+#selection #feedSetup button+button{border-left:.2cqh solid #7295cb}
+#selection #feedSetup button:hover{background:#155897}
+#selection #feedSetup button[aria-pressed=true]{background:#ffdd34;color:#101831;box-shadow:inset 0 -.45cqh #ff9628}
+#selection #feedSetup button:focus-visible{outline-offset:-.5cqh}
+#feedTips{position:absolute;inset:85% 0 0;display:flex;align-items:center;justify-content:center;gap:3cqh;background:#050a1f;border-top:.26cqh solid #425384;color:#e2edff;font-size:2.6cqh;font-weight:700}
+#feedTips strong{font-size:3.25cqh;color:#ffdd34;transform:skewX(-10deg);letter-spacing:.12em}
+header .feedControls,header .feedControls>div{display:flex;align-items:center;gap:1.45cqw;font-size:1.32cqw;font-weight:900}
+header .feedControls>div{gap:.64cqw}
+header .feedControls button{padding-inline:.78cqw;font-size:1.32cqw}
+#practiceStats{
+  position:absolute;top:3.5%;left:50%;translate:-50% 0;display:flex;align-items:center;
+  transform:skew(-7deg);background:#08132ff5;border-bottom:.3cqw solid #61e4f2;
+  padding:.7cqw .2cqw;box-shadow:0 .32cqw #0a0d2580;pointer-events:none
+}
+#practiceStats span{display:flex;align-items:center;gap:.85cqw;padding:0 1.65cqw;white-space:nowrap;color:#e0efff;font-size:1.35cqw;font-weight:800}
+#practiceStats span+span{border-left:.14cqw solid #4e678f}
+#practiceStats b{font:900 2.05cqw/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums;color:#ffdd38}
+#practiceStats span:first-child b{color:#70f9df}
+.training #hint.combo{font-size:1.37cqw;bottom:3%;padding:.45cqw 1.1cqw}
+@media(max-aspect-ratio:1/1){
+  header .feedControls{order:1;gap:3cqw;margin:auto}
+  header .feedControls>div,header .feedControls button{font-size:2.35cqw}
+  header .feedControls button{padding:1cqw 1.5cqw}
+  #practiceKey kbd{font-size:2.1cqw}
+}

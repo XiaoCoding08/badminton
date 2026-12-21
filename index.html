@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球对决</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<audio id="bgm" src="/client/assets/arcade-run.ogg" loop preload="metadata"></audio>
+<main class="home">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 38 32" width="54" aria-hidden="true" fill="currentColor">
+        <path fill="#f5a523" d="M4 5h2v3h3v2H6v3H4v-3H1V8h3zM33 22h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>
+        <path d="M17 2h6v2h4v2h5v4h3v5h-2v5h-3v2h-5v2h-6v4h-3v2H8v-2H5v-3H3v-7h2v-3h4v-3h3V7h2V4h3z"/>
+        <path fill="white" d="M17 5h5v2h3v2h5v3h2v4h-2v3h-6v2h-5v-3h-3v-3h-4v-2h2V9h2z"/>
+        <path fill="#83baff" d="M28 9h2v3h-3v2h-4v2h-3v2h-2v-3h3v-2h3v-2h4zM22 6h2v4h-2v2h-2v2h-3v-3h2V9h2zM29 17h2v2h-7v2h-5v-2h5v-2h5z"/>
+        <path fill="#ffcc40" d="M7 18h4v2h3v2h2v4h-2v1H9v-1H7v-2H6v-4h1z"/>
+        <path fill="#fffadd" d="M7 20h3v3H7z"/>
+      </svg>
+      <h1>羽球对决</h1><div class="choice mode" role="group" aria-label="对战模式">
+        <button id="solo" aria-pressed="true">人机陪练</button>
+        <button id="practice" aria-pressed="false">发球机</button>
+        <button hidden id="duo" aria-pressed="false">本地双人</button>
+        <button id="online" aria-pressed="false">好友联机</button>
+      </div>
+    </div>
+    <div class="partner">
+      <strong>难度</strong>
+      <div class="choice" role="group" aria-label="陪练难度"></div>
+    </div>
+    <div class="feedControls" hidden></div>
+    <section id="stats" hidden aria-label="联机统计">
+      <strong>● 已连接</strong>
+      <span>当前 <b id="now">—</b></span><span>平均 <b id="mean">—</b></span>
+      <span>P95 <b id="p95">—</b></span>
+      <button id="summary" title="复制最近 30 秒的测速结果">复制数据</button>
+    </section>
+    <nav aria-label="比赛控制">
+      <button id="leave" hidden>离开房间</button>
+      <button id="home" title="返回主菜单" aria-label="返回主菜单">
+        <svg viewBox="0 0 24 24"><path d="M1 11h2V9h2V7h2V5h2V3h2V1h2v2h2v2h2v2h2v2h2v2h2v3h-3v8h-6v-7h-4v7H4v-8H1z"/></svg>
+      </button>
+      <button id="music" title="背景音乐 · Arcade Run" aria-label="背景音乐" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5h5V4h5V3h3v15h-2v2h-5v-2h-1v-3h2v-1h3V8h-4v1h-3v11H9v2H4v-1H2v-4h2v-1h4z"/><path class="off" d="M2 2h3v2h2v2h2v2h2v2h2v2h2v2h2v2h2v2h2v2h1v2h-3v-2h-2v-2h-2v-2h-2v-2h-2v-2H9v-2H7V8H5V6H3V4H2z" fill="#ef424b" stroke="#fffdf1" stroke-width="1" paint-order="stroke"/></svg>
+        <svg class="menuIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V6l11-2v11"/><ellipse cx="6" cy="17" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/><path class="off" d="M3 3l18 18"/></svg>
+      </button>
+      <button id="audio" title="关闭音效" aria-label="关闭音效">
+        <svg viewBox="0 0 24 24"><path d="M2 9h5V7h2V5h2V3h2v18h-2v-2H9v-2H7v-2H2z"/><path class="on" d="M15 8h2v2h2v4h-2v2h-2z M18 4h2v2h2v3h1v6h-1v3h-2v2h-2v-3h2V7h-2z"/><path class="off" d="M15 8h2v2h3V8h2v3h-2v2h2v3h-2v-2h-3v2h-2v-3h2v-2h-2z"/></svg>
+        <svg class="menuIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="off" d="M3 3l18 18"/></svg>
+      </button>
+      <button id="pause" title="暂停 (Esc)" aria-label="暂停">
+        <svg viewBox="0 0 24 24"><path class="on" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="off" d="M6 3v18h3v-2h3v-2h3v-2h3v-2h3v-2h-3V9h-3V7h-3V5H9V3z"/></svg>
+      </button>
+      <button id="reset" title="重新开始" aria-label="重新开始">
+        <svg viewBox="0 0 24 24"><path d="M2 3h3v3h2V4h3V3h6v2h3v2h2v3h1v5h-2v3h-2v2h-3v1H9v-1H6v-2H4v-3h4v2h8v-2h2V9h-2V7H9v2h3v3H2z"/></svg>
+      </button>
+      <button id="full" title="全屏" aria-label="全屏">
+        <svg viewBox="0 0 24 24"><path class="on" d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/><path class="off" d="M2 7h5V2h3v8H2zm12-5h3v5h5v3h-8zM2 14h8v8H7v-5H2zm12 0h8v3h-5v5h-3z"/></svg>
+        <svg class="menuIcon" aria-hidden="true" viewBox="0 0 24 24"><path class="on" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="off" d="M9 4v5H4m11-5v5h5m0 6h-5v5M4 15h5v5"/></svg>
+      </button>
+    </nav>
+  </header>
+  <section id="frame" aria-label="羽毛球场">
+    <div id="court"></div>
+    <output id="live" aria-live="polite"></output>
+    <div id="hint"></div>
+    <div id="contact" hidden></div>
+    <div id="practiceStats" hidden>
+      <span>成功回球 <b>0 / 0</b></span>
+      <span>成功率 <b>—</b></span>
+      <span>连续 <b>0</b></span>
+      <span>最佳 <b>0</b></span>
+    </div>
+    <div id="meters" hidden>
+      <div><strong></strong><span></span><i></i></div>
+      <div><strong></strong><span></span><i></i></div>
+    </div>
+    <div id="latency" hidden></div>
+    <div hidden>
+        <img id="engineerArt" src="/client/assets/engineer-workshop.webp" alt="" draggable="false" hidden>
+        <img id="stormArt" src="/client/assets/storm-palace.webp" alt="" draggable="false" hidden>
+        <img id="magicianArt" src="/client/assets/magician-theatre.webp" alt="" draggable="false">
+    </div>
+    <section id="titleScreen" aria-label="羽球对决 主菜单">
+      <img id="poster" src="/client/assets/shuttle-duel.webp" alt="羽球对决" draggable="false" fetchpriority="high">
+      <div id="loading" role="status">正在加载球场…</div>
+      <div id="modes" role="group" aria-label="选择对战模式">
+        <button id="playSolo" class="selected">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="7" width="16" height="13" rx="3"/>
+            <path d="M12 7V3m-1 0h2M1.5 12v4m21-4v4M9 12v2m6-2v2"/>
+          </svg>人机陪练
+        </button>
+        <button id="playPractice">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4.7"/>
+            <path d="M11 13 21 3m-4 4V3l3-2v3h3l-2 3z"/>
+          </svg>发球机练习
+        </button>
+        <button hidden id="playDuo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6h6c5-2 6 1 7 8s-3 6-6 2H8c-3 4-7 5-6-2s2-10 7-8ZM6 11h4m-2-2v4m7-1h.1m2.5-2h.1"/>
+          </svg>本地双人
+        </button>
+        <button id="playOnline">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/>
+          </svg>好友联机
+        </button>
+      </div>
+      <button id="venue" title="切换球场 (← / →)"><span aria-live="polite">奥运赛场</span></button>
+    </section>
+    <section id="selection" aria-label="角色选择" hidden>
+      <div class="showdown" aria-hidden="true">
+        <div class="fighter"><canvas></canvas></div>
+        <div class="fighter"><canvas></canvas></div>
+        <svg class="duelSlash" viewBox="0 0 100 340" preserveAspectRatio="none">
+          <path fill="#090e2b" d="M63 0H98L55 128 78 110 22 340H0L35 195 10 211Z"/>
+          <path fill="#ffbe23" d="M77 0H85L49 149 70 131 8 340 39 178 18 194Z"/>
+          <path fill="#fff" d="M85 0L44 161 62 145 8 340 43 170 25 187Z"/>
+        </svg>
+        <svg class="versus" viewBox="-12 -10 176 122">
+          <defs><linearGradient id="foil" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#fff38e"/><stop offset=".46" stop-color="#ffcf17"/><stop offset="1" stop-color="#ff8010"/></linearGradient>
+          <path id="vsGlyph" d="M0 16 30 10 32 66 68 4 97 0 43 96 15 103ZM101 10 156 2 148 22 109 28 103 39 143 45 145 54 126 88 65 98 74 76 110 70 115 61 79 55 77 46Z"/></defs>
+          <use href="#vsGlyph" transform="translate(0,5)" fill="#ee4012" stroke="#04061f" stroke-width="9" stroke-linejoin="round"/>
+          <use href="#vsGlyph" fill="url(#foil)" stroke="#0b081d" stroke-width="3"/>
+        </svg>
+      </div>
+      <div class="draftBar">
+        <button id="pickBack">‹　返回</button>
+        <h2>角色选择</h2>
+        <strong id="pickMode"></strong>
+      </div>
+      <div class="fighterName"><i></i><strong></strong></div>
+      <div class="fighterName rival"><i></i><strong></strong></div>
+      <section id="feedSetup" aria-label="发球机设置">
+        <canvas width="82" height="100" aria-hidden="true"></canvas>
+        <div class="feedControls"></div>
+      </section>
+      <div class="pickDeck">
+        <div class="station">
+          <div id="pickLeft" aria-live="polite"></div>
+          <button id="fight"></button>
+          <span id="leftKeys"></span>
+        </div>
+        <div id="portraits" role="group" aria-label="选择角色"></div>
+        <div class="station">
+          <div id="pickRight" aria-live="polite"></div>
+          <button id="fightRight"></button>
+          <span id="rightKeys"></span>
+        </div>
+      </div>
+      <div class="skillBar">
+        <strong>万雷天牢</strong>
+        <p>满怒按 <b>L</b><span id="secondKey">（2P 按 <b>I</b>）</span> 时停 <span id="awakenSeconds"></span> 秒，<span id="skillText"></span></p>
+        <label id="fullOption"><input type="checkbox" id="fullRage">满怒开局</label>
+      </div>
+      <div id="feedTips"><strong>连续喂球</strong>看准黄色落点，移动到球后方挥拍。回球过网并落在对场内算成功。</div>
+    </section>
+    <div id="room" hidden>
+      <div class="panel lobby">
+        <button id="dismiss" aria-label="关闭好友联机">×</button>
+        <h2>好友联机</h2>
+        <div class="choice" role="group" aria-label="联机角色">
+          <button id="host" aria-pressed="true">1P 创建房间</button>
+          <button id="join" aria-pressed="false">2P 加入房间</button>
+        </div>
+        <p id="guide"></p>
+        <div id="outgoing" hidden>
+          <input id="code" aria-label="我的房间号" readonly>
+          <button id="copy">复制</button>
+        </div>
+        <label id="incoming" hidden>
+          <input id="paste" aria-label="六位房间号" placeholder="000000" inputmode="numeric" maxlength="6" autocomplete="off">
+        </label>
+        <div id="notice" role="status"></div>
+        <button id="proceed"></button>
+        <small>房间号 3 分钟内有效，仅分享给好友。选人后可查看双方往返延迟。</small>
+      </div>
+    </div>
+    <div id="shade" hidden>
+      <div class="panel">
+        <h2></h2><p></p>
+        <div><button id="cancel">继续比赛</button><button id="action">再来一局</button></div>
+      </div>
+    </div>
+  </section>
+  <aside aria-label="对战操作">
+    <strong class="guideTitle">
+      <svg viewBox="0 0 28 20" aria-hidden="true">
+        <path fill="currentColor" d="M5 1H23V3H25V6H26V10H27V18H25V20H21V18H19V16H9V18H7V20H3V18H1V10H2V6H3V3H5Z"/>
+        <path fill="#19233e" d="M7 5H10V8H13V11H10V14H7V11H4V8H7ZM19 5H22V8H19ZM16 9H19V12H16Z"/>
+      </svg>
+      <span id="guideLabel">对战操作</span>
+    </strong>
+    <div class="control"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>左右移动</span></div>
+    <div class="control"><kbd data-code="KeyW">W</kbd><span>跳跃</span></div>
+    <div class="control"><kbd data-code="KeyJ">J</kbd><span><span id="serveKey">发球 / </span>高远球<b>起跳后扣杀</b></span></div>
+    <div class="control"><kbd data-code="KeyK">K</kbd><span>地面 / 空中吊球<b>接杀时挡网</b></span></div>
+    <div class="control"><kbd data-code="KeyL">L</kbd><span>满怒开大<b id="skillKey">角色奥义</b></span></div>
+    <div class="control" id="practiceKey"><kbd data-code="Space">空格</kbd><span>暂停 / 继续</span></div>
+  </aside>
+</main>
+<script type="module" src="/client/main.ts"></script>
+</body>
+</html>

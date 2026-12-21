@@ -1,0 +1,83 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {createServer} from 'node:http'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {createRequire} from 'node:module'
+import {Link} from '../client/link.ts'
+import {OnlineMatch} from '../shared/online.ts'
+const requireSocket=createRequire(new URL('../socket/server.cjs',import.meta.url))
+const {attach}=requireSocket(process.env.BUNDLE||'./server.cjs')
+const {WebSocket}=requireSocket('ws')
+async function setup(t,delay){
+  const server=createServer()
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const origin='http://127.0.0.1:'+server.address().port
+  const sockets=attach(server,delay)
+  const old=globalThis.WebSocket
+  globalThis.WebSocket=class extends WebSocket{
+    constructor(url,protocol){super(url,protocol,{origin})}
+  }
+  t.after(()=>{globalThis.WebSocket=old;for(const ws of sockets.clients)ws.terminate();server.close()})
+  function player(pin=''){
+    const p={messages:[],stats:[]}
+    const link=p.link=new Link({
+      waiting:id=>p.pin=id,connected:()=>p.ready=true,lost:s=>p.error=s,
+      stats:s=>p.stats=s,message:m=>{p.messages.push(m);p.match?.receive(m)}
+    })
+    t.after(()=>link.close())
+    link.start(pin,origin)
+    return p
+  }
+  return {player,origin}
+}
+async function wait(check){
+  for(let n=0;n<120;n++){if(check())return;await sleep(10)}
+  assert.fail('timeout '+String(check))
+}
+test('two clients pair, pick, exchange ping, input and authoritative state, rematch and leave',async t=>{
+  const {player}=await setup(t)
+  const h=player()
+  await wait(()=>h.pin)
+  assert.match(h.pin,/^\d{6}$/)
+  const g=player(h.pin)
+  await wait(()=>h.ready&&g.ready&&h.stats.length&&g.stats.length)
+  const third=player(h.pin)
+  await wait(()=>third.error)
+  assert.match(third.error,/已满/)
+  assert.equal(h.link.stormSeed(0),g.link.stormSeed(0))
+  for(const p of [h,g]){
+    p.link.send({type:'preview',game:0,choice:{hero:'storm'}})
+    p.link.send({type:'pick',game:0,choice:{hero:'storm'}})
+    p.match=new OnlineMatch(p===h?0:1,0,(pkt,r)=>p.link.send(pkt,r),['storm','storm'],p.link.stormSeed(0))
+  }
+  await wait(()=>g.messages.length===2&&h.messages.length===2)
+  g.match.step({dir:-1,jump:true})
+  await wait(()=>h.messages.some(m=>m.type==='input'))
+  for(let i=0;i<8;i++)h.match.step({dir:0,...(i===0?{shot:'clear'}:{})})
+  await wait(()=>g.messages.some(m=>m.type==='state'&&m.tick===8))
+  g.match.step({dir:0})
+  assert.equal(g.match.state.phase,'play')
+  assert.equal(g.match.state.players[1].height>0,true)
+  g.link.send({type:'rematch',game:0})
+  await wait(()=>h.messages.some(m=>m.type==='rematch'))
+  h.link.close()
+  await wait(()=>g.error)
+  assert.match(g.error,/好友已离开/)
+})
+test('expired and nonexistent rooms are rejected',async t=>{
+  const {player}=await setup(t,80)
+  const h=player()
+  await wait(()=>h.error)
+  assert.match(h.error,/3 分钟/)
+  const g=player(h.pin)
+  await wait(()=>g.error)
+  assert.match(g.error,/不存在/)
+})
+test('cross-origin upgrade rejected',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v1',{origin:'https://other.invalid'})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})

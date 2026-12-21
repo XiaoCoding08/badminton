@@ -1,0 +1,64 @@
+# Dependencies and build output
+node_modules/
+dist/
+socket/out/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+.vscode/
+.idea/
+
+# Local configuration, credentials and private test data
+.local-only/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.har
+*.local
+.npmrc
+
+# Previous builds, deployment workspaces and network experiments
+/sites/
+/mac/
+/music/
+/WebRTC*
+/*.zip
+/联机说明.txt
+/PLAN.md
+/NETWORK.md
+/client/peer.ts
+/client/ipv4.ts
+/client/signaling.ts
+/client/title.ts
+/tests/signaling.test.mjs
+/socket/artwork-update.*
+
+# Motion studies and source renders are kept locally.
+# The game uses the two PNGs below plus the WebP sheets in client/assets.
+/motion/*.mp4
+/motion/*.gif
+/motion/*.md
+/motion/*.png
+!/motion/storm-emperor-idle-v3.png
+!/motion/storm-emperor-sheet-v2.png
+
+# Unused art from earlier iterations
+/client/assets/engineer-drive.webp
+/client/assets/engineer-palm.webp
+/client/assets/magician-costume.webp
+/client/assets/magician-finish.webp
+/client/assets/magician-heads.webp
+/client/assets/magician-jump.webp
+/client/assets/magician-limbs.webp
+/client/assets/magician-poster.webp
+/client/assets/magician-prepare.webp
+/client/assets/magician-torsos.webp
+/client/assets/magician-windup.webp
+/client/assets/roster.webp
+/client/assets/storm.webp
+/client/assets/ultimate.webp
