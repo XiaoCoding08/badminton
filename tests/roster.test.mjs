@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, empty, NET, WARNING, STUN, RADIUS, TRANSFORM, SMASH_WARNING, REVEAL, REAL_STEP } from '../core/match.ts'
+import { Match, empty, NET, WARNING, STUN, RADIUS, CUT_IN_TICKS, SMASH_WARNING, REAL_STEP } from '../core/match.ts'
 import { OnlineMatch } from '../network/online.ts'
 import { Partner } from '../core/partner.ts'
 
@@ -28,7 +28,6 @@ function reply(side,kind,charged=true,seed=0){
     if(tick===at)inputs[side]={dir:0,ultimate:true,shot:kind==='drop'?'drop':'clear'}
     m.step(inputs)
   }
-  for(let n=0;n<TRANSFORM&&m.timeStop;n++)m.step(idle)
   assert.equal(m.rally,2)
   return m
 }
@@ -82,7 +81,6 @@ test('full meter is held until activation, serve and misses are free, only three
   assert.equal(p.rage,0)
   assert.equal(p.charges,3)
   assert.equal(m.zones.length,0)
-  for(let n=0;n<TRANSFORM;n++)m.step(idle)
   assert.equal(m.rally,1)
   m.step([hit,empty()])
   assert.equal(p.charges,3)
@@ -123,7 +121,7 @@ test('lightning cancels a buffered swing and blocks all actions, even a perfect 
     m.phase='play'
     m.last=1
     const p=m.players[0]
-    Object.assign(p,{buffer:.2,swing:.25,shot:'drop',queuedJump:true,queuedShot:'clear'})
+    Object.assign(p,{buffer:.2,swing:.25,shot:'drop'})
     Object.assign(m.ball,{smash:true,quality:'perfect',x:p.x+14,y:175,drag:1})
     m.zones.push({id:1,target:0,x:p.x,left:1})
     const x=p.x
@@ -131,10 +129,10 @@ test('lightning cancels a buffered swing and blocks all actions, even a perfect 
       if(t===1)p.rage=100
       m.step([{dir:1,jump:true,shot,ultimate:true},empty()])
       assert.equal(p.stun,STUN-t)
-      assert.deepEqual([p.x,p.height,p.buffer,p.swing,p.charges,p.queuedJump,p.queuedShot],[x,0,0,0,0,false,undefined])
+      assert.deepEqual([p.x,p.height,p.buffer,p.swing,p.charges],[x,0,0,0,0])
       assert.equal(m.rally,0)
       assert.equal(m.last,1)
-      assert.equal(m.timeStop,0)
+      assert.equal(p.cutIn,0)
     }
     m.step(idle)
     assert.equal(p.stun,0)
@@ -168,7 +166,7 @@ test('the practice partner activates its ultimate and spends a charge on its fir
   const m=new Match(0,lineup)
   const ai=new Partner('easy',()=>.5)
   m.players[1].rage=100
-  for(let t=0;t<170+TRANSFORM&&m.rally<2;t++)m.step([t?empty():hit,ai.input(m)])
+  for(let t=0;t<170&&m.rally<2;t++)m.step([t?empty():hit,ai.input(m)])
   assert.equal(m.players[1].charges,2)
   assert.equal(m.zones.length,1)
 })
@@ -187,7 +185,7 @@ test('delayed guest ultimate+drop replays once and converges, including lightnin
     peer.state.players[0].x=166
   }
   const seen=new Set(),positions=new Set()
-  for(tick=0;tick<480+TRANSFORM;tick++){
+  for(tick=0;tick<480;tick++){
     for(const {pkt} of queue.filter(f=>f.at===tick)){
       const peer=pkt.type==='state'?guest:host
       peer.receive(pkt)
@@ -209,47 +207,64 @@ test('delayed guest ultimate+drop replays once and converges, including lightnin
   assert.equal(host.state.players[1].rage,14)
 })
 
-test('the cut-in freezes a live rally, airborne players, cooldowns and lightning for exactly one interval',()=>{
-  const m=new Match(0,lineup)
-  m.step([hit,empty()])
-  for(let i=0;i<32;i++)m.step(idle)
-  m.step([{dir:1,jump:true,shot:'drop'},empty()])
-  m.zones.push({target:1,x:365,left:18,id:8})
-  m.players[1].stun=4
-  m.players[0].rage=100
-  const frozen=()=>structuredClone([m.ball,m.zones,...m.players.map(p=>[p.x,p.height,p.vy,p.swing,p.buffer,p.stun,p.recovery])])
-  const before=frozen()
-  m.step([activate,empty()])
-  assert.deepEqual(m.events,['awaken'])
-  assert.equal(m.timeStop,TRANSFORM)
-  assert.ok(Math.abs(m.timeStop*REAL_STEP-.5)<REAL_STEP/2)
-  assert.ok(Math.abs(REVEAL*REAL_STEP-.22)<REAL_STEP/2)
-  for(let i=1;i<TRANSFORM;i++)m.step([{dir:1},{dir:-1}])
-  assert.deepEqual(frozen(),before)
-  m.step(idle)
-  assert.equal(m.timeStop,0)
-  assert.notDeepEqual(frozen(),before)
-  assert.equal(m.players[1].stun,3)
-  assert.equal(m.zones[0].left,17)
+test('a cast leaves flight, movement, cooldowns, lightning and stun on their original timeline',()=>{
+  const active=new Match(0,lineup,0),plain=new Match(0,lineup,0)
+  for(const m of [active,plain]){
+    m.step([hit,empty()])
+    for(let i=0;i<32;i++)m.step(idle)
+    m.step([{dir:1,jump:true,shot:'drop'},empty()])
+    m.zones.push({target:1,x:365,left:18,id:8})
+    m.players[1].stun=4
+    m.players[0].rage=100
+  }
+  assert.ok(Math.abs(CUT_IN_TICKS*REAL_STEP-.6)<REAL_STEP/2)
+  const motion=m=>m.players.map(p=>[p.x,p.height,p.vy,p.swing,p.buffer,p.stun,p.recovery])
+  for(let i=0;i<=CUT_IN_TICKS;i++){
+    active.step([{dir:1,ultimate:i===0},{dir:-1}])
+    plain.step([{dir:1},{dir:-1}])
+    assert.equal(active.players[0].cutIn,CUT_IN_TICKS-i)
+    assert.equal(active.events.includes('awaken'),i===0)
+    assert.deepEqual(active.ball,plain.ball)
+    assert.deepEqual(active.zones,plain.zones)
+    assert.deepEqual(motion(active),motion(plain))
+  }
 })
 
-test('two ultimates share the freeze, with one reveal and one buffered jump and serve',()=>{
+test('simultaneous casts allow an immediate serve and jump without spending a charge',()=>{
+  const m=new Match(0,lineup)
+  for(const p of m.players)p.rage=100
+  m.step([{...activate,...hit},{...activate,jump:true,dir:-1}])
+  assert.equal(m.rally,1)
+  assert.ok(m.players[1].height>0&&m.players[1].x<365)
+  assert.deepEqual(m.players.map(p=>[p.charges,p.cutIn]),[[3,CUT_IN_TICKS],[3,CUT_IN_TICKS]])
+  assert.equal(m.events.filter(e=>e==='awaken').length,1)
+})
+
+test('staggered casts get independent 0.6 second banners and sound cues',()=>{
   const m=new Match(0,lineup)
   for(const p of m.players)p.rage=100
   m.step([activate,empty()])
+  for(let i=1;i<24;i++)m.step(idle)
   m.step([empty(),activate])
-  assert.equal(m.timeStop,TRANSFORM-1)
-  assert.deepEqual(m.players.map(p=>p.charges),[3,3])
-  assert.deepEqual(m.events,[])
-  for(let n=2;n<TRANSFORM;n++){
-    m.step(m.timeStop===REVEAL?[hit,{dir:0,jump:true}]:idle)
-    assert.equal(m.phase,'ready')
-    assert.equal(m.players[1].height,0)
+  assert.deepEqual(m.events,['awaken'])
+  assert.deepEqual(m.players.map(p=>p.cutIn),[CUT_IN_TICKS-24,CUT_IN_TICKS])
+  for(let i=24;i<CUT_IN_TICKS;i++)m.step(idle)
+  assert.deepEqual(m.players.map(p=>p.cutIn),[0,24])
+})
+
+test('same-tick ultimate powers a legal smash for every hero',()=>{
+  for(const hero of ['storm','engineer','magician']){
+    const m=new Match(0,['storm',hero],0)
+    m.players[1].rage=100
+    for(let tick=0;tick<=109;tick++){
+      m.step([tick===0?hit:empty(),tick===75?{dir:0,jump:true}:tick===109?{...hit,...activate}:empty()])
+    }
+    assert.equal(m.rally,2)
+    assert.equal(m.ball.smash,true)
+    assert.equal(m.ball.skill,hero)
+    assert.equal(m.players[1].charges,2)
+    assert.equal(m.players[1].cutIn,CUT_IN_TICKS)
   }
-  m.step(idle)
-  assert.equal(m.rally,1)
-  assert.ok(m.players[1].height>0)
-  assert.deepEqual(m.players.map(p=>[p.queuedJump,p.queuedShot]),[[false,undefined],[false,undefined]])
 })
 
 test('a charged smash strikes before it lands, and even a well-positioned defender cannot return it',()=>{
@@ -275,18 +290,19 @@ test('a late host correction does not replay the guest cut-in or double-spend ch
   const counts=[0,0]
   b.rtt=61
   for(const peer of [a,b])peer.state.players[1].rage=100
-  for(tick=0;tick<TRANSFORM+60;tick++){
+  for(tick=0;tick<CUT_IN_TICKS+60;tick++){
     for(const {pkt} of packets.filter(item=>item.at===tick))(pkt.type==='state'?b:a).receive(pkt)
     b.step(tick===26?activate:empty())
     a.step(tick===0?hit:empty())
     for(const peer of [a,b])if(peer.state.events.includes('awaken'))counts[peer.side]++
-    if(tick>35&&tick<TRANSFORM+20){
-      assert.ok(a.state.timeStop&&b.state.timeStop)
-      assert.equal(a.state.ball.x,b.state.ball.x)
+    if(tick>35&&tick<CUT_IN_TICKS+20){
+      assert.ok(a.state.players[1].cutIn&&b.state.players[1].cutIn)
+      assert.ok(Math.abs(a.state.ball.ticks-b.state.ball.ticks)<=2)
+      assert.ok(a.state.ball.ticks>=tick-1)
     }
   }
   assert.deepEqual(counts,[1,1])
   assert.equal(a.state.players[1].charges,3)
-  assert.equal(a.state.timeStop,0)
-  assert.equal(b.state.timeStop,0)
+  assert.equal(a.state.players[1].cutIn,0)
+  assert.equal(b.state.players[1].cutIn,0)
 })

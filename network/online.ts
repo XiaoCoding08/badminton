@@ -1,4 +1,4 @@
-import { WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, TRANSFORM, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
+import { WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
 
 // Network compensation is measured in wall time, independent of game speed.
@@ -45,8 +45,7 @@ function validState(m:Match) {
   if(m.ball.skill==='magician'&&(m.ball.duration<.1||m.ball.drag<.1||m.ball.drag>5||!m.ball.vx))return false
   if(![m.ball.x,m.ball.y,m.ball.vx,m.ball.vy,m.ball.drag,m.ball.gravity,m.delay].every(Number.isFinite))return false
   return m.players.every((p,i)=>p && p.side===i && p.facing===(i?-1:1) &&
-    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,100)&&ticks(p.charges,3)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.transform,TRANSFORM) &&
-    typeof p.queuedJump==='boolean' && (p.queuedShot===undefined||['clear','drop','lob'].includes(p.queuedShot)) &&
+    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,100)&&ticks(p.charges,3)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.cutIn,CUT_IN_TICKS) &&
     Number.isInteger(p.points) && p.points>=0 && p.points<=WIN_SCORE &&
     [p.run,p.vy,p.height,p.x,p.angle,p.swing,p.buffer,p.recovery].every(Number.isFinite) &&
     p.x>=0 && p.x<=480 && p.height>=0 && p.height<=100)
@@ -94,7 +93,12 @@ export class OnlineMatch {
     if(this.side===1 && p.type==='state' && p.tick>this.lastSnapshot &&
        Number.isSafeInteger(p.ack) && validState(p.state)) {
       this.lastSnapshot=p.tick
-      this.latest=p
+      // A pre-ack snapshot can already be past the guest's cast. Replaying
+      // L + shot on that newer ball would produce a different trajectory.
+      // Keep predicting until the host rewinds, at most one rollback window.
+      const pendingCast=this.commands.some(cmd=>cmd.seq>p.ack&&cmd.input.ultimate&&
+        cmd.round===round(p.state)&&cmd.tick<p.tick&&p.tick-cmd.tick<=WINDOW)
+      if(!pendingCast)this.latest=p
     }
   }
   private host(local:Input) {
@@ -162,8 +166,8 @@ export class OnlineMatch {
   }
   step(local:Input) {
     const before=this.state
-    const phase=before.phase, rally=before.rally, height=before.players.map(p=>p.height),stopped=before.timeStop
-    const previous=before.players.map(p=>({rage:p.rage,transform:p.transform}))
+    const phase=before.phase, rally=before.rally, height=before.players.map(p=>p.height)
+    const previous=before.players.map(p=>({rage:p.rage,cutIn:p.cutIn}))
     const struck=before.zones.filter(z=>z.left<=0).map(z=>z.id)
     if(this.side===0)this.host(local)
     else this.predict(local)
@@ -175,7 +179,7 @@ export class OnlineMatch {
       events.push(m.rally===1?'serve':m.ball.smash?'smash':m.ball.drop?'drop':'clear')
     }
     if(m.players.some((p,i)=>height[i]===0&&p.height>0))events.push('jump')
-    if(m.timeStop&&!stopped)events.push('awaken')
+    if(m.players.some((p,i)=>p.cutIn&&!previous[i].cutIn))events.push('awaken')
     if(m.players.some((p,i)=>p.rage===100&&previous[i].rage<100))events.push('charged')
     for(const z of m.zones)if(z.left<=0&&!struck.includes(z.id))events.push(z.hit?'shock':'strike')
     m.events=events

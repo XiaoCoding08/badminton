@@ -38,7 +38,7 @@ export function drawIllusions(c:Ctx,m:Match,view:Perspective,hit?:Impact){
       }
       drawTrail(c,path,hit)
     }
-    shuttle(c,view.x(ball.x),ball.y,Math.atan2(ball.vy,view.direction(ball.vx)),!!m.timeStop)
+    shuttle(c,view.x(ball.x),ball.y,Math.atan2(ball.vy,view.direction(ball.vx)),m.players.some(p=>p.cutIn))
     c.restore()
   }
 }

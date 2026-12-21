@@ -14,7 +14,7 @@ import {views} from './perspective'
 import {drawIllusions} from '../characters/magician/effects'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
-import type {Lineup} from '../characters/registry'
+import type {Hero,Lineup} from '../characters/registry'
 import {drawImpact,drawTrail,ending,heavy,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
 import {spriteGroups} from '../characters/assets'
 import {presentation} from '../characters/presentation'
@@ -66,7 +66,7 @@ export class Court extends Phaser.Scene {
   inputs:Input[]=[empty(),empty()]
   frozen=false
   report:()=>void=()=>{}
-  playEffect:(name:Event,impact?:Impact)=>void=()=>{}
+  playEffect:(name:Event,impact?:Impact,caster?:Hero)=>void=()=>{}
   private screen!: Phaser.Textures.CanvasTexture
   private steps=[new Footwork(),new Footwork()]
   private timeLeft=0
@@ -172,18 +172,23 @@ export class Court extends Phaser.Scene {
       if(this.partner)this.inputs[1]=this.partner.input(m)
       if(this.online)m=this.match=this.online.step(this.inputs[0])
       else m.step(this.inputs)
-      if(!m.timeStop)this.elapsed+=STEP
+      this.elapsed+=STEP
       for(const input of this.inputs){input.jump=input.ultimate=false;input.shot=undefined}
       for(const e of m.events){
         if(e==='shock'&&!this.reducedMotion.matches)this.cameras.main.shake(126,.007)
         const kind=strikeFor(e,m)
         if(kind)this.impact(e,kind)
-        else this.playEffect(e)
+        else if(e==='awaken'){
+          const casters=new Set<Hero>()
+          for(const p of m.players){
+            if(p.hero&&p.cutIn&&!(this.castMask & (1<<p.side)))casters.add(p.hero)
+          }
+          for(const hero of casters)this.playEffect(e,undefined,hero)
+        }else this.playEffect(e)
       }
-      const castMask=Number(!!m.players[0].transform)+2*Number(!!m.players[1].transform)
+      const castMask=Number(!!m.players[0].cutIn)+2*Number(!!m.players[1].cutIn)
       if(castMask!==this.castMask||m.events.length||m.players.some((p,i)=>status(p)!==effects[i])||phase!==m.phase||rally!==m.rally||quality!==m.ball.quality)this.report()
       this.castMask=castMask
-      if(m.timeStop)continue
       if(m.phase==='play'){
         this.trail.push({x:this.view.x(m.ball.x),y:m.ball.y})
         if(this.trail.length>16)this.trail.shift()
@@ -192,7 +197,7 @@ export class Court extends Phaser.Scene {
     const c=this.screen.context,b=m.ball,view=this.view
     c.clearRect(0,0,480,252)
     stormScene(c,m,view,this.elapsed)
-    if(m.timeStop)cutIn(c,m,view,this.reducedMotion.matches)
+    if(this.castMask)cutIn(c,m,view,this.reducedMotion.matches)
     net(c)
     const hit=this.hit
     const age=hit?this.elapsed-hit.t:Infinity
@@ -213,7 +218,7 @@ export class Court extends Phaser.Scene {
       const id=step.pose(visible,this.elapsed,swing,m)
       if(!this.reducedMotion.matches)puff(c,step.dust.x,this.elapsed-step.dust.t,step.dust.small)
       drawPlayer(c,visible,id,this.elapsed,{
-        celebrate:finished&&p.side===m.server,tag:!practice&&m.phase==='ready'&&!p.transform,
+        celebrate:finished&&p.side===m.server,tag:!practice&&m.phase==='ready'&&!p.cutIn,
         hit:swing??step.followThrough,landing:step.landing,turnTime:step.turnTime,
         feet:step.feet,freeSwing:step.freeSwing,progress:step.progress,
         reduced:this.reducedMotion.matches
@@ -230,7 +235,7 @@ export class Court extends Phaser.Scene {
     if(hit)drawImpact(c,hit,age,this.reducedMotion.matches)
     const angle = m.phase==='ready' ? Math.PI/2-.52*view.direction(m.players[m.server].facing)
       : Math.atan2(b.vy,view.direction(b.vx))
-    if(!split&&(!practice||m.phase==='play'))shuttle(c,view.x(b.x),b.y,angle,!!m.timeStop)
+    if(!split&&(!practice||m.phase==='play'))shuttle(c,view.x(b.x),b.y,angle,!!this.castMask)
     if(!practice)scoreboard(c,this.orderedPlayers)
   }
 }

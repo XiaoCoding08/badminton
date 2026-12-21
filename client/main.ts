@@ -91,7 +91,7 @@ function beep(hz:number,duration:number,delay=0,end=hz){
   osc.start(start)
   osc.stop(start+duration)
 }
-court.playEffect=(e,impact)=>{
+court.playEffect=(e,impact,caster)=>{
   if(impact){
     if(!muted&&audio)playStrike(audio,impact.kind,impact.x)
     if(impact.overdrive){
@@ -101,10 +101,10 @@ court.playEffect=(e,impact)=>{
     if(impact.recoil)beep(128,.17,0,44)
     if(court.practice||e!=='win'&&e!=='point')return
   }
-  if(e==='awaken'&&court.match.players.some(p=>p.hero==='engineer'&&p.transform)){
+  if(e==='awaken'&&caster==='engineer'){
     for(let i=0;i<3;i++)beep(135+i*78,.10,i*.055,410+i*110)
     beep(125,.23,.155,55)
-  }else if(e==='awaken'&&court.match.players.some(p=>p.hero==='magician'&&p.transform)){
+  }else if(e==='awaken'&&caster==='magician'){
     ;[523,659,784,1047,1568].forEach((hz,i)=>beep(hz,.19,i*.045))
   }else if(e==='awaken'||e==='strike'||e==='shock'){
     if(!muted&&audio)playThunder(audio,e)
@@ -438,7 +438,7 @@ court.report=()=>{
   const net=court.online
   const who=net?('左侧 '+(net.side+1)+'P · '):''
   const reason=m.reason==='落地'&&placement ? placement : m.ball.smash&&m.reason==='下网'?'扣杀下网':m.reason
-  hint.innerHTML=m.timeStop?'':m.phase==='ready'&&net?
+  hint.innerHTML=m.phase==='ready'&&net?
     who+(m.server===net.side?'按 <kbd>J</kbd> 发球':'等待好友发球'):
     m.phase==='ready'?
     (m.server===1&&court.partner?'电脑发球':'按 <kbd>'+names[m.server][3]+'</kbd> 发球'):

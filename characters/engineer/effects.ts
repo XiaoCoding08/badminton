@@ -1,7 +1,7 @@
 import {FLOOR,KNOCK,SLOW,type Player} from '../../core/match'
 import {box,line,ink,type Ctx} from '../../client/pixels'
 
-// The orange timer tracks the actual debuff, including freezes and replay.
+// The orange timer tracks the actual debuff, including during cut-ins and replay.
 export function drawSlow(c:Ctx,p:Player,x:number,y:number,reduced:boolean){
   const left=Math.ceil(30*p.slow/SLOW)
   box(c,x-16,FLOOR+5,32,4,'#391d29')

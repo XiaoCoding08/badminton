@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,FLOOR,empty,STEP,TRANSFORM,KNOCK,SLOW,RUN_SPEED} from '../core/match.ts'
+import {Match,FLOOR,empty,STEP,KNOCK,SLOW,RUN_SPEED} from '../core/match.ts'
 import {OnlineMatch} from '../network/online.ts'
 import {Practice} from '../core/practice.ts'
 import {Footwork} from '../client/footwork.ts'
@@ -27,7 +27,6 @@ test('three mechanical smashes only, even across rallies and mixed shots',()=>{
   const p=m.players[0]
   p.rage=100
   play(m,0,{...hit,ultimate:true})
-  for(let i=0;i<TRANSFORM;i++)m.step(idle)
   assert.equal(m.rally,1)
   assert.equal(m.ball.skill,null)
   play(m,0,hit)
@@ -61,7 +60,7 @@ test('both directions get a 20% speed boost with the same arc and landing depth'
     if(a.reason==='落地')assert.ok(Math.abs(a.ball.x-b.ball.x)<.1)
   }
 })
-test('knockback starts on a successful return, slows without locking, freezes in cut-ins and respects lines',()=>{
+test('knockback starts on a successful return, slows without locking, continues in cut-ins and respects lines',()=>{
   for(const i of [0,1]){
     const m=new Match(0,lineup),p=m.players[i]
     m.players[1-i].charges=1
@@ -75,9 +74,9 @@ test('knockback starts on a successful return, slows without locking, freezes in
     const x=p.x
     p.rage=100
     play(m,i,{dir:0,ultimate:true})
-    for(let n=1;n<TRANSFORM;n++)m.step(idle)
-    assert.deepEqual([p.knock,p.slow,p.x],[KNOCK,SLOW,x])
-    for(let n=0;n<KNOCK;n++)m.step(idle)
+    assert.deepEqual([p.knock,p.slow],[KNOCK-1,SLOW-1])
+    assert.notEqual(p.x,x)
+    for(let n=1;n<KNOCK;n++)m.step(idle)
     assert.ok(Math.abs(x-p.x-48*p.facing)<1e-6)
     const y=p.x
     play(m,i,{dir:p.facing,jump:true})

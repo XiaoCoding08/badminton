@@ -67,7 +67,6 @@ export class Partner {
   }
 
   input(m: Match): Input {
-    if(m.timeStop)return empty()
     if (m.phase !== this.phase || m.rally !== this.rally) {
       this.phase = m.phase
       this.rally = m.rally

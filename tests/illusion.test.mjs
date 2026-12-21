@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,empty,STEP,TRANSFORM,FLOOR,NET,TAPE} from '../core/match.ts'
+import {Match,empty,STEP,FLOOR,NET,TAPE} from '../core/match.ts'
 import {illusionOpacity,illusions} from '../characters/magician/skill.ts'
 import {OnlineMatch} from '../network/online.ts'
 import {Partner} from '../core/partner.ts'
@@ -19,7 +19,6 @@ function reply(side,kind,active=true){
     if(tick===at)input[side]={dir:0,ultimate:active,shot:kind==='drop'?'drop':'clear'}
     m.step(input)
   }
-  for(let i=0;i<TRANSFORM&&m.timeStop;i++)m.step(idle)
   assert.equal(m.rally,2)
   return m
 }
@@ -78,7 +77,6 @@ test('serve keeps all charges, each return spends one and an ordinary counter cl
   const m=new Match(0,lineup)
   m.players[0].rage=100
   m.step([{...clear,ultimate:true},empty()])
-  for(let i=0;i<TRANSFORM;i++)m.step(idle)
   assert.equal(m.players[0].charges,3)
   assert.equal(m.ball.skill,null)
   for(let i=0;i<4;i++){
@@ -118,7 +116,7 @@ test('late guest activation replays the same decoys on both peers',()=>{
   for(const peer of [host,guest])peer.state.players[1].rage=100
   const seen=new Map()
   let matches=0
-  for(;tick<TRANSFORM+210;tick++){
+  for(;tick<210;tick++){
     for(const {pkt} of queue.filter(e=>e.at===tick))(pkt.type==='state'?guest:host).receive(pkt)
     guest.step(tick===128?{...clear,ultimate:true}:empty())
     host.step(tick===0?clear:empty())

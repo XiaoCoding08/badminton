@@ -99,7 +99,7 @@ export function bolt(c:Ctx,x:number,y:number,u:number,v:number,seed:number,color
 export function mantle(c:Ctx,p:Player,t:number,x:number,top:number,tint:string,proud:boolean){
   c.save()
   c.translate(-4,-32)
-  const power=!!p.charges||!!p.transform
+  const power=!!p.charges||!!p.cutIn
   const col=flash(p.side)
   if(power||p.rage===100){
     for(const dir of [-1,1])bolt(c,dir*13,30,dir*26,-19,Math.floor(t*12)+dir,col)
@@ -134,7 +134,7 @@ for(let i=0;i<35;i++){
 }
 export function stormScene(c:Ctx,m:Match,view:Perspective,t:number){
   const frame=Math.floor(t*14)
-  if(m.zones.length||m.players.some(p=>p.hero==='storm'&&(p.charges||p.transform))){
+  if(m.zones.length||m.players.some(p=>p.hero==='storm'&&(p.charges||p.cutIn))){
     box(c,0,0,480,252,'#140d4665')
     c.globalAlpha=.84
     c.drawImage(clouds.canvas,0,0)

@@ -1,5 +1,5 @@
 import {choices,heroes,type Choice,type Hero} from '../characters/registry'
-import {AWAKEN_SECONDS,type Side} from '../core/match'
+import {type Side} from '../core/match'
 import {surface} from './pixels'
 
 const el=(q:string)=>document.querySelector<HTMLElement>(q)!
@@ -26,7 +26,6 @@ export class Selection {
     private preview:(choice:Choice|null)=>void,private lock:(choice:Choice)=>void,
     back:()=>void,private sound:()=>void){
     el('#pickBack').onclick=back
-    el('#awakenSeconds').textContent=String(AWAKEN_SECONDS)
     sides.forEach(i=>buttons[i].onclick=()=>this.confirm(i))
     for(const choice of choices){
       const hero=choice.hero

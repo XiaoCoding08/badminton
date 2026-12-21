@@ -23,13 +23,11 @@ export type Input = { dir: number, jump?: boolean, ultimate?:boolean, shot?: Sho
 export const empty = (): Input => ({dir: 0})
 const clamp = (x:number, low:number, high:number) => Math.max(low, Math.min(x, high))
 function player(side: Side, hero?: Hero) {
-  return { side, hero, rage:0, charges:0, stun:0, knock:0, slow:0, transform:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
-    queuedJump:false,queuedShot:undefined as Shot|undefined,
+  return { side, hero, rage:0, charges:0, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
     swing:0, buffer:0, recovery:0, shot:'clear' as Shot, angle:0, points:0 }
 }
-export const AWAKEN_SECONDS = .5
-export const TRANSFORM = Math.round(AWAKEN_SECONDS / REAL_STEP)
-export const REVEAL = Math.round(.22 / REAL_STEP)
+// Each cast has its own visual timer. It never gates simulation or input.
+export const CUT_IN_TICKS = Math.round(.6 / REAL_STEP)
 export type Player = ReturnType<typeof player>
 const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, smash:false, drop:false, quality:'normal' as Quality, skill:null as Hero|null})
 const sides = [0, 1] as const
@@ -62,36 +60,6 @@ export class Match {
     if(!p.hero||p.rage===100)return
     p.rage=Math.min(100,p.rage+amount)
     if(p.rage===100)this.events.push('charged')
-  }
-
-  get timeStop(){return Math.max(this.players[0].transform,this.players[1].transform)}
-
-  // Match ticks continue through the cut-in for network replay. Only the
-  // cut-in clock runs. A second activation shares its remaining time.
-  private freeze(inputs:Input[]){
-    const left=this.timeStop
-    for(const i of sides){
-      const p=this.players[i]
-      if(inputs[i].ultimate&&p.hero&&p.rage===100&&!p.charges&&!p.stun){
-        p.rage=0
-        p.charges=3
-        p.transform=left||TRANSFORM
-        if(!left&&!this.events.includes('awaken'))this.events.push('awaken')
-      }
-    }
-    if(!this.timeStop)return false
-    for(const i of sides){
-      const p=this.players[i],input=inputs[i]
-      if(left&&p.transform)p.transform--
-      // Keep the held direction for host rollback. Only the opening tick
-      // and the final part of the freeze buffer a new jump or stroke.
-      p.run=input.dir
-      if(!p.stun&&(!left||left<=REVEAL)){
-        p.queuedJump ||= !!input.jump
-        p.queuedShot=input.shot??p.queuedShot
-      }
-    }
-    return this.timeStop>0
   }
 
   private hold() {
@@ -217,7 +185,7 @@ export class Match {
     this.zones=[]
     for(const p of this.players){
       this.gain(p,p.side===winner?8:15)
-      p.slow=p.knock=p.stun=p.transform=0
+      p.slow=p.knock=p.stun=0
     }
     this.phase = ++this.players[winner].points === WIN_SCORE ? 'over' : 'point'
     this.delay = 1.25
@@ -226,6 +194,7 @@ export class Match {
 
   step(inputs:Input[]) {
     this.events.length = 0
+    for(const p of this.players)if(p.cutIn)p.cutIn--
     if (this.pending) {
       if (--this.pending.left <= 0) this.confirm(this.pending.winner,this.pending.reason)
       return
@@ -242,15 +211,10 @@ export class Match {
       }
       return
     }
-    if(this.freeze(inputs))return
     tickStorm(this)
     const fastSmash = this.ball.smash && this.ball.quality==='perfect'
     for (const i of sides) {
-      const p = this.players[i], raw = inputs[i]
-      const input=p.queuedJump||p.queuedShot?
-        {...raw,jump:raw.jump||p.queuedJump,shot:raw.shot??p.queuedShot}:raw
-      p.queuedJump=false
-      p.queuedShot=undefined
+      const p = this.players[i], input = inputs[i]
       if(!p.height)p.recovery = Math.max(0,p.recovery-STEP)
       p.run = input.dir
       // Keep held direction for network replay, even when motion is locked.
@@ -259,6 +223,13 @@ export class Match {
         // may connect during the stun or be fired automatically on release.
         p.buffer=p.swing=0
         continue
+      }
+      // Activate before resolving contact so L + J/K powers this very return.
+      if(input.ultimate&&p.hero&&p.rage===100&&!p.charges){
+        p.rage=0
+        p.charges=3
+        p.cutIn=CUT_IN_TICKS
+        if(!this.events.includes('awaken'))this.events.push('awaken')
       }
       const {speed,recoil}=applyKnockback(p,p.recovery>0 ? RECOVERY_SPEED : RUN_SPEED)
       const limit = this.phase==='ready' && i===this.server ? 69 : 21

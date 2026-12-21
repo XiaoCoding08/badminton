@@ -1,3 +1,4 @@
+import {CUT_IN_TICKS} from '../../core/match'
 import {sweep,type DrawBody} from '../common/render'
 import {heavy} from '../../client/impact'
 import {surface,type Ctx} from '../../client/pixels'
@@ -55,6 +56,17 @@ export function prepare(sheets:Record<string,CanvasImageSource>){
 export const draw:DrawBody=(c,p,t,motion)=>{
   const {hit,reduced}=motion
   const frame=magicianPose(motion)
+  if(p.cutIn&&!reduced){
+    const phase=1-p.cutIn/CUT_IN_TICKS
+    const spread=Math.sin(Math.PI*phase)
+    for(const side of [-1,1]){
+      c.save()
+      c.globalAlpha*=.28*spread
+      c.translate(side*spread*18,-3*spread)
+      drawMagician(c,magician,t,frame,0)
+      c.restore()
+    }
+  }
   const {bat}=frame
   if(hit&&bat)sweep(c,bat.x,bat.y,bat.angle,bat.reach,hit,heavy(hit.kind)?1.85:hit.height>36?.78:-.95)
   drawMagician(c,magician,reduced?0:t,frame,p.charges)
