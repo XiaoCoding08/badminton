@@ -4,9 +4,9 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {createRequire} from 'node:module'
-import {Link} from '../client/link.ts'
-import {OnlineMatch} from '../shared/online.ts'
-const requireSocket=createRequire(new URL('../socket/server.cjs',import.meta.url))
+import {Link} from '../network/link.ts'
+import {OnlineMatch} from '../network/online.ts'
+const requireSocket=createRequire(new URL('../server/server.cjs',import.meta.url))
 const {attach}=requireSocket(process.env.BUNDLE||'./server.cjs')
 const {WebSocket}=requireSocket('ws')
 async function setup(t,delay){

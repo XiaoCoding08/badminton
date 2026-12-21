@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,FLOOR,empty,STEP,TRANSFORM,KNOCK,SLOW,RUN_SPEED} from '../shared/match.ts'
-import {OnlineMatch} from '../shared/online.ts'
-import {Practice} from '../shared/practice.ts'
+import {Match,FLOOR,empty,STEP,TRANSFORM,KNOCK,SLOW,RUN_SPEED} from '../core/match.ts'
+import {OnlineMatch} from '../network/online.ts'
+import {Practice} from '../core/practice.ts'
 import {Footwork} from '../client/footwork.ts'
-import {engineerPose} from '../motion/engineerPose.ts'
-import {overheadAge} from '../motion/overhead.ts'
+import {engineerPose} from '../characters/engineer/animation.ts'
+import {overheadAge} from '../characters/common/overhead.ts'
 
 const idle=[empty(),empty()]
 const lineup=['engineer','engineer']

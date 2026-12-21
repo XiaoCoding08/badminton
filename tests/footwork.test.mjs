@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,RUN_SPEED} from '../shared/match.ts'
+import {Match,RUN_SPEED} from '../core/match.ts'
 import {views} from '../client/perspective.ts'
 import {Footwork} from '../client/footwork.ts'
-import {strideOffset,runningGrip} from '../motion/poses.ts'
+import {strideOffset,runningGrip} from '../characters/storm/animation.ts'
 
 test('both perspectives animate the same stride, then plant at a wall',()=>{
   const p=new Match().players[1]

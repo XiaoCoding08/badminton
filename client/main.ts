@@ -5,11 +5,11 @@ import Phaser from 'phaser'
 import './style.css'
 import './selection.css'
 import {Court,DETAIL} from './game'
-import {rallyBoost,WIN_SCORE,OVERDRIVE} from '../shared/match'
-import {type Level} from '../shared/partner'
-import {heroes} from '../shared/roster'
+import {rallyBoost,WIN_SCORE,OVERDRIVE} from '../core/match'
+import {type Level} from '../core/partner'
+import {heroes} from '../characters/registry'
 import {Selection,type Mode} from './selection'
-import {feeds,speeds,type Settings} from '../shared/practice'
+import {feeds,speeds,type Settings} from '../core/practice'
 import {machinePreview} from './machine'
 import './practice.css'
 
@@ -343,7 +343,7 @@ function modal(kind:string){
     el('#shade p').textContent=reset||change?'本次练习统计将清零':
       'A / D 移动　W 起跳　J 高远球或扣杀　K 吊球或挡网\n黄圈标记来球落点，回球落进对场算成功。\n球路和速度可随时调整，从下一球生效。'
   }else if(kind==='pause'){
-    const tips=[...new Set(m.players.map(p=>p.hero==='engineer'?'机械师强化三次扣杀，接球会被击退并减速。':p.hero==='magician'?'魔术师下三次回球，每拍分出两颗幻影，只有真球能击回。':'帝君下三次回球，每拍随机落雷，命中眩晕 0.45 秒。'))]
+    const tips=[...new Set(m.players.map(p=>heroes[p.hero??'storm'].tip))]
     el('#shade p').textContent+='\n怒气满 100 按 L 开大'+(mode==='duo'?'，2P 按 I':'')+'。\n'+tips.join('\n')+
       '\n回球 +6，完美扣杀再 +4，精准挡网再 +6。\n得分 +8，失分 +15。'
   }

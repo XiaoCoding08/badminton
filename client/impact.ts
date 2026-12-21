@@ -1,4 +1,4 @@
-import {FLOOR, type Event, type Match, type Side} from '../shared/match.ts'
+import {FLOOR, type Event, type Match, type Side} from '../core/match.ts'
 import {box,line,oval,type Ctx} from './pixels.ts'
 
 export type Strike='serve'|'clear'|'drive'|'drop'|'slice'|'block'|'smash'|'perfect'|'weak'|'floor'|'net'

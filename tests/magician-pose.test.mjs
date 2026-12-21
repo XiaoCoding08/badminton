@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gallery,magicianPose} from '../motion/magicianPose.ts'
-import {overheadAge} from '../motion/overhead.ts'
+import {gallery,magicianPose} from '../characters/magician/animation.ts'
+import {overheadAge} from '../characters/common/overhead.ts'
 import {Footwork} from '../client/footwork.ts'
-import {FLOOR,Match,STEP} from '../shared/match.ts'
-import {Practice} from '../shared/practice.ts'
+import {FLOOR,Match,STEP} from '../core/match.ts'
+import {Practice} from '../core/practice.ts'
 import {existsSync} from 'node:fs'
 
 const sample=(m={})=>magicianPose({id:8,height:0,vy:0,progress:0,...m})
@@ -16,7 +16,7 @@ const tip=({bat})=>[bat.x+bat.reach*Math.cos(bat.angle),-bat.y-bat.reach*Math.si
 test('the magician uses self-contained frames with the painted strings inside the crop',()=>{
   assert.equal(Object.keys(gallery).length,82)
   for(const f of Object.values(gallery)){
-    assert.ok(existsSync(new URL('../client/assets/magician-'+f.sheet+'.webp',import.meta.url)))
+    assert.ok(existsSync(new URL('../characters/magician/assets/sprites/magician-'+f.sheet+'.webp',import.meta.url)))
     assert.ok(f.left<f.root&&f.root<f.right&&f.top<f.floor)
     if(!f.tip)continue
     const x=f.root+f.unit*f.tip.x,y=f.floor+f.unit*f.tip.y

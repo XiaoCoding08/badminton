@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, NET, empty } from '../shared/match.ts'
-import { OnlineMatch } from '../shared/online.ts'
+import { Match, NET, empty } from '../core/match.ts'
+import { OnlineMatch } from '../network/online.ts'
 
 function attack(shot, side=1, jumpAt=75) {
   const m=new Match(1-side)

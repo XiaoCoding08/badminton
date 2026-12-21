@@ -2,6 +2,7 @@
 node_modules/
 dist/
 socket/out/
+server/out/
 coverage/
 *.log
 *.tsbuildinfo
@@ -39,13 +40,10 @@ coverage/
 /socket/artwork-update.*
 
 # Motion studies and source renders are kept locally.
-# The game uses the two PNGs below plus the WebP sheets in client/assets.
 /motion/*.mp4
 /motion/*.gif
 /motion/*.md
 /motion/*.png
-!/motion/storm-emperor-idle-v3.png
-!/motion/storm-emperor-sheet-v2.png
 
 # Unused art from earlier iterations
 /client/assets/engineer-drive.webp

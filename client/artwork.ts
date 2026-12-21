@@ -1,4 +1,4 @@
-import {choices,heroes} from '../shared/roster'
+import {choices,heroes} from '../characters/registry'
 
 const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 

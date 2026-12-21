@@ -2,7 +2,7 @@
 
 一款用 Phaser 3 和 TypeScript 制作的横版羽毛球游戏。两位玩家通过六位房间号联机，各自始终在左半场。也可以单人挑战电脑或用发球机练习。每局先得 11 分获胜。
 
-![羽球对决主海报](client/assets/shuttle-duel.webp)
+![羽球对决主海报](assets/shuttle-duel.webp)
 
 ## 本地启动
 
@@ -12,7 +12,7 @@
 git clone https://github.com/XiaoCoding08/badminton.git
 cd badminton
 npm ci
-npm ci --prefix socket
+npm ci --prefix server
 npm run dev
 ```
 
@@ -45,9 +45,9 @@ git switch -c feature/new-shot
 | `npm test` | 测试比赛逻辑、角色动作、联机同步和房间管理 |
 | `npm run build` | 类型检查，生成静态页面、单文件离线版和动作预览 |
 | `npm run build:socket` | 构建联机版网页、Node.js 服务和 Ubuntu 安装包，需要 tar |
-| `node socket/out/server.cjs` | 构建联机版后，在本机 8787 端口运行 |
+| `node server/out/server.cjs` | 构建联机版后，在本机 8787 端口运行 |
 
-离线版 `dist/羽球对决.html` 可直接打开玩单机模式。需要两种产物时，最后运行 `npm run build:socket`，因为 Vite 会清理 `dist/`。海报加载回归测试见 [socket/tests/artwork.cjs](socket/tests/artwork.cjs)，需额外安装 Playwright 和 Chrome。
+离线版 `dist/羽球对决.html` 可直接打开玩单机模式。需要两种产物时，最后运行 `npm run build:socket`，因为 Vite 会清理 `dist/`。海报加载回归测试见 [server/tests/artwork.cjs](server/tests/artwork.cjs)，需额外安装 Playwright 和 Chrome。
 
 ## 联机服务
 
@@ -57,17 +57,38 @@ git switch -c feature/new-shot
 
 ```bash
 npm run build:socket
-HOST=127.0.0.1 PORT=8788 node socket/out/server.cjs
+HOST=127.0.0.1 PORT=8788 node server/out/server.cjs
 ```
 
-Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，通过 systemd 管理，并监听所有 IPv4 网卡的 TCP 8787。安装前请检查 [安装脚本](socket/install.sh)。该版本使用明文 HTTP 和 WS，适合受限的好友测试环境。只向参与测试的地址开放端口。运行 `sudo bash dist/shuttle.run` 会重启同名服务并中断现有对局。更新源码后需要重新构建和发布，单独拉取 Git 不会替换已运行的版本。
+Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，通过 systemd 管理，并监听所有 IPv4 网卡的 TCP 8787。安装前请检查 [安装脚本](scripts/install.sh)。该版本使用明文 HTTP 和 WS，适合受限的好友测试环境。只向参与测试的地址开放端口。运行 `sudo bash dist/shuttle.run` 会重启同名服务并中断现有对局。更新源码后需要重新构建和发布，单独拉取 Git 不会替换已运行的版本。
 
 ## 代码地图
 
-- [client/](client/) 包含菜单、选人、场景、输入、音效和联机客户端。
-- [shared/](shared/) 包含球路、角色技能、预测校正、电脑对手和发球机。
-- [motion/](motion/) 包含动作帧定义、骨骼绘制和动作预览工具。
-- [socket/](socket/) 包含同端口 HTTP 与 WebSocket 服务、构建及安装脚本。
-- [tests/](tests/) 包含用 Node.js 测试运行器执行的回归测试。
+| 目录 | 主要职责 |
+| --- | --- |
+| [characters/](characters/) | 角色注册、各自的技能、动作、立绘和帧图。共用的动作计算和裁切工具在 `common/` |
+| [core/](core/) | 比赛状态、击球、物理、计分、电脑对手和发球机 |
+| [client/](client/) | Phaser 场景、菜单、选人、键盘、音效和通用绘制 |
+| [maps/](maps/) | 体育馆和沙滩球场 |
+| [network/](network/) | 浏览器的 WebSocket 连接、输入同步、预测和回滚 |
+| [server/](server/) | 同端口 HTTP 与 WebSocket 服务、房间管理和海报加载测试 |
+| [assets/](assets/) | 主菜单海报和背景音乐《Arcade Run》 |
+| [scripts/](scripts/) | 离线打包、动作预览、联机版构建和 Ubuntu 安装脚本 |
+| [tests/](tests/) | Node.js 回归测试 |
 
-游戏使用的背景音乐为《Arcade Run》，音轨位于 `client/assets/arcade-run.ogg`。仓库仅收录运行和构建所需的图像与音频。第三方依赖按各自的许可证使用。
+## 两个人怎样分工改角色
+
+可以各自负责 [雷霆帝君](characters/storm/)、[幻牌魔术师](characters/magician/) 或 [天才机械师](characters/engineer/) 中的一个。调整已有角色时，优先在该角色的目录内修改。
+
+| 文件 | 改什么 |
+| --- | --- |
+| `config.ts` | 名称、技能说明、选人裁切与奥义特写参数 |
+| `skill.ts` | 技能规则、持续时间与数值。可回滚的状态保存在比赛对象里 |
+| `animation.ts`、`renderer.ts` | 动作时序、帧选取、绘制和贴图预处理 |
+| `effects.ts` | 奥义演出和角色特效 |
+| `assets/`、`assets/sprites/` | 立绘和动作图集。图集文件以角色 ID 加连字符开头，游戏和预览共用 |
+| `index.ts` | 组合角色配置和技能，供纯逻辑层引用 |
+
+新增角色时，在 [registry.ts](characters/registry.ts) 登记角色和选人顺序，在 [presentation.ts](characters/presentation.ts) 接入浏览器渲染，再在 [index.html](index.html) 添加 ID 为「角色 ID + Art」的立绘。新动作类型还需检查 [预览工具](scripts/preview.ts) 和 [步法](client/footwork.ts)。新增比赛状态时，同步修改 [比赛逻辑](core/match.ts)、[联机校验与回滚](network/online.ts) 和相关测试。
+
+从旧目录结构更新后，先执行 `npm ci --prefix server`。构建命令不变，联机版默认输出目录改为 `server/out/`。仓库仅收录运行和构建所需的图像与音频。第三方依赖按各自的许可证使用。

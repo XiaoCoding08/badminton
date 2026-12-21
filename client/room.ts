@@ -1,7 +1,7 @@
-import { OnlineMatch } from '../shared/online'
-import {Link,type Message} from './link'
-import {isChoice,type Choice} from '../shared/roster'
-import type {Side} from '../shared/match'
+import { OnlineMatch } from '../network/online'
+import {Link,type Message} from '../network/link'
+import {isChoice,type Choice} from '../characters/registry'
+import type {Side} from '../core/match'
 
 const el = (s:string)=>document.querySelector<HTMLElement>(s)!
 const code = el('#code') as HTMLInputElement

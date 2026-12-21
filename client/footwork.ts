@@ -1,7 +1,7 @@
-import {FLOOR,type Player,type Match} from '../shared/match.ts'
-import {groundLead} from '../motion/engineerGround.ts'
-import {overheadHit} from '../motion/overhead.ts'
-import {landingDuration} from '../motion/jump.ts'
+import {FLOOR,type Player,type Match} from '../core/match.ts'
+import {groundLead} from '../characters/engineer/ground.ts'
+import {overheadHit} from '../characters/common/overhead.ts'
+import {landingDuration} from '../characters/common/jump.ts'
 import {heavy,type Swing} from './impact.ts'
 
 // Anticipate a descending overhead in court coordinates, before mirroring.

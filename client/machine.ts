@@ -1,5 +1,5 @@
-import {FLOOR} from '../shared/match'
-import {muzzleX,type Practice} from '../shared/practice'
+import {FLOOR} from '../core/match'
+import {muzzleX,type Practice} from '../core/practice'
 import {box,line,oval,ink,type Ctx} from './pixels'
 
 export function machinePreview(canvas:HTMLCanvasElement){

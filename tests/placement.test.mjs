@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, NET, REAL_STEP, empty } from '../shared/match.ts'
+import { Match, NET, REAL_STEP, empty } from '../core/match.ts'
 
 function reply(shot,side=1,at=128) {
   const m=new Match(1-side)

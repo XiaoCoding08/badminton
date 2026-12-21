@@ -1,5 +1,5 @@
-import {choices,heroes,type Choice,type Hero} from '../shared/roster'
-import {AWAKEN_SECONDS,OVERDRIVE,type Side} from '../shared/match'
+import {choices,heroes,type Choice,type Hero} from '../characters/registry'
+import {AWAKEN_SECONDS,type Side} from '../core/match'
 import {surface} from './pixels'
 
 const el=(q:string)=>document.querySelector<HTMLElement>(q)!
@@ -50,11 +50,11 @@ export class Selection {
       const width=image.naturalHeight*960/830
       base.translate(960,0)
       base.scale(-1,1)
-      const offset=hero==='engineer'?(image.naturalWidth-width)*.52:image.naturalWidth-width
+      const offset=(image.naturalWidth-width)*heroes[hero].crop
       base.drawImage(image,offset,0,width,image.naturalHeight,0,0,960,830)
       faces[hero]=base.canvas
       const thumb=tile.querySelector('canvas')!.getContext('2d')!
-      const x=hero==='storm'?225:90
+      const x=heroes[hero].thumbnailX
       thumb.drawImage(base.canvas,x,55,700,360,0,0,420,216)
     })
   }
@@ -137,11 +137,7 @@ export class Selection {
     screen.dataset.hero=hero
     el('#skillKey').textContent=heroes[hero].skill
     el('.skillBar strong').textContent=heroes[hero].skill
-    el('#skillText').innerHTML=hero==='engineer'?
-      `接下来 3 次扣杀球速提高 ${OVERDRIVE.speedBonus}%。<br>接球者被击退，移速降低 ${OVERDRIVE.slowPercent}%，持续 ${OVERDRIVE.slowSeconds} 秒。`:
-      hero==='magician'?
-      '接下来 3 次回球各分出两颗幻影。<br>三颗球飞向不同落点，前半程幻影就会消散，杀球时消散得更早。':
-      '接下来 3 次回球各随机落雷一次。<br>扣杀 0.38 秒落雷，其余 0.7 秒。跑出雷圈躲避，命中眩晕 0.45 秒。'
+    el('#skillText').innerHTML=heroes[hero].description
     this.tiles.forEach((tile,index)=>{
       tile.disabled=this.locked[this.active]
       tile.setAttribute('aria-pressed',String(indexOf(this.choices[this.active])===index))

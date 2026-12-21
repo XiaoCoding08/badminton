@@ -1,25 +1,16 @@
-import {FLOOR,TRANSFORM,type Match,type Player} from '../shared/match'
-import {heroes,type Hero} from '../shared/roster'
-import {card} from '../motion/magician'
-import {bolt} from './storm'
+import {FLOOR,TRANSFORM,type Match,type Player} from '../core/match'
+import {heroes,type Hero} from '../characters/registry'
 import type {Ctx} from './pixels'
 import type {Perspective} from './perspective'
+import {presentation} from '../characters/presentation'
 
-// Eye positions in the 480 × 240 previews of the draft panoramas.
-const portraits={
-  storm:{x:308,y:73,zoom:3.12,title:'THUNDER PRISON',ink:'#142977'},
-  magician:{x:347,y:65,zoom:4.2,title:'TRIPLE MIRAGE',ink:'#51268c'},
-  engineer:{x:239,y:70,zoom:3.5,title:'OVERDRIVE',ink:'#b1390c'}
-}
-const cards=[0,1,2].map(card)
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
-const tau=Math.PI*2
 
 // Positive local X always points into the court. Flip the lettering back
 // separately so both players read correctly in the guest's mirrored view.
 function portrait(c:Ctx,hero:Hero,p:Player,dual:boolean,t:number){
   const art=document.getElementById(hero+'Art') as HTMLImageElement
-  const {x,y,zoom,title,ink}=portraits[hero]
+  const {x,y,zoom,title,ink}=heroes[hero].portrait
   const accent=heroes[hero].color
   const span=dual?239:348,eye=dual?151:208
   const enter=1-(1-clamp(t/.16))**3,exit=clamp((t-.65)/.34)**2
@@ -114,60 +105,7 @@ function awaken(c:Ctx,p:Player,hero:Hero,t:number){
   c.fillRect(-58,-58,116,116)
   c.shadowBlur=7
   c.shadowColor=color
-  if(hero==='storm'){
-    const seed=Math.floor(t*6)
-    if(t>.32){
-      c.shadowBlur=0
-      bolt(c,14,-86,0,17,seed,color,4)
-      for(const d of [-1,1])bolt(c,0,-48,35*d,11,d+seed,color,2)
-    }
-    c.shadowBlur=7
-    for(let i=0;i<5;i++){
-      const a=i*tau/5+t*3
-      c.beginPath()
-      c.arc(0,-5,37+8*(1-t),a,a+.84)
-      c.strokeStyle=color
-      c.lineWidth=1.6
-      c.stroke()
-    }
-  }else if(hero==='magician'){
-    for(let i=0;i<10;i++){
-      const a=i*tau/10+t*3.4
-      const r=23+34*pulse
-      c.save()
-      c.translate(Math.cos(a)*r,Math.sin(a)*r*.74-(1-t)*23)
-      c.rotate(a+Math.PI*.36)
-      c.scale(.35+.65*Math.abs(Math.sin(a*2)),1)
-      c.drawImage(cards[i%3],-4,-5.5,8,11)
-      c.restore()
-    }
-  }else{
-    // Paired exhaust jets open outwards, then break into cooling sparks.
-    for(const d of [-1,1]){
-      c.save()
-      c.scale(d,1)
-      for(let i=0;i<3;i++){
-        const x=15+i*6,y=-13+i*7
-        c.beginPath()
-        c.moveTo(x,y-3)
-        c.lineTo(x+(19+i*4)*pulse,y-22*pulse)
-        c.lineTo(x+3,y+3)
-        c.fillStyle=i===1?'#fff8bd':'#ff961c'
-        c.fill()
-      }
-      for(let i=0;i<13;i++){
-        const u=(t+i*.37)%1,a=i*1.75-1.2
-        const x=19+u*(30+Math.cos(a)*19),y=-6+u*Math.sin(a)*35+u*u*14
-        c.beginPath()
-        c.moveTo(x,y)
-        c.lineTo(x+5,y+Math.sin(a)*4)
-        c.strokeStyle=i%2?'#ff7916':'#fff7bd'
-        c.lineWidth=i%3?.9:1.5
-        c.stroke()
-      }
-      c.restore()
-    }
-  }
+  presentation[hero].awaken(c,t,color,pulse)
   c.restore()
 }
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OnlineMatch } from '../shared/online.ts'
-import { empty, REAL_STEP } from '../shared/match.ts'
+import { OnlineMatch } from '../network/online.ts'
+import { empty, REAL_STEP } from '../core/match.ts'
 
 const hit = {dir:0,shot:'clear'}
 function command(tick,seq,input) {

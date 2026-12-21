@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, empty, NET, WARNING, STUN, RADIUS, TRANSFORM, SMASH_WARNING, REVEAL, REAL_STEP } from '../shared/match.ts'
-import { OnlineMatch } from '../shared/online.ts'
-import { Partner } from '../shared/partner.ts'
+import { Match, empty, NET, WARNING, STUN, RADIUS, TRANSFORM, SMASH_WARNING, REVEAL, REAL_STEP } from '../core/match.ts'
+import { OnlineMatch } from '../network/online.ts'
+import { Partner } from '../core/partner.ts'
 
-import {choices,isChoice} from '../shared/roster.ts'
+import {choices,isChoice} from '../characters/registry.ts'
 
 test('draft has one entry per hero and needs no costume selection',()=>{
   assert.deepEqual(choices,[{hero:'storm'},{hero:'magician'},{hero:'engineer'}])

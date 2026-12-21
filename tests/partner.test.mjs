@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, STEP, empty } from '../shared/match.ts'
-import { Partner } from '../shared/partner.ts'
+import { Match, STEP, empty } from '../core/match.ts'
+import { Partner } from '../core/partner.ts'
 
 function practice(level='easy', first=0, random=()=>.5) {
   const m=new Match(first)

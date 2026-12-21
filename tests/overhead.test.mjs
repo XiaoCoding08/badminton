@@ -1,8 +1,8 @@
-import {jumpLeg,jumpBelt} from '../motion/jump.ts'
-import {overhead,overheadHit} from '../motion/overhead.ts'
+import {jumpLeg,jumpBelt} from '../characters/common/jump.ts'
+import {overhead,overheadHit} from '../characters/common/overhead.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,FLOOR} from '../shared/match.ts'
+import {Match,FLOOR} from '../core/match.ts'
 import {Footwork} from '../client/footwork.ts'
 import {views} from '../client/perspective.ts'
 

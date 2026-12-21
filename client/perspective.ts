@@ -1,4 +1,4 @@
-import { NET, type Side, type Player } from '../shared/match.ts'
+import { NET, type Side, type Player } from '../core/match.ts'
 
 // The match and all packets stay in 1P coordinates. A 2P browser reflects
 // positions and directions at the display and keyboard boundaries only.

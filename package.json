@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node offline.mjs && node motion/build.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/offline.mjs && node scripts/build-preview.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "build:socket": "tsc --noEmit && node socket/build.mjs"
+    "build:socket": "tsc --noEmit && node scripts/build-server.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0"

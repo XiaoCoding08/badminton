@@ -1,31 +1,25 @@
-import {OnlineMatch} from '../shared/online'
+import {OnlineMatch} from '../network/online'
 import Phaser from 'phaser'
-import {Match, STEP, REAL_STEP, FLOOR, TAPE, NET, empty, type Input, type Side, type Event} from '../shared/match'
+import {Match, STEP, REAL_STEP, FLOOR, TAPE, NET, empty, type Input, type Side, type Event} from '../core/match'
 import {ink, box, label, oval, line, type Ctx} from './pixels'
-import {drawPlayer, preparePlayers, prepareEngineerSprites, prepareMagicianSprites, shuttle} from './players'
+import {shuttle} from './shuttle'
+import {drawPlayer} from './players'
 import {Footwork} from './footwork'
-import idleArt from '../motion/storm-emperor-idle-v3.png?inline'
-import playerSheet from '../motion/storm-emperor-sheet-v2.png?inline'
-import {Partner, type Level} from '../shared/partner'
-import {Practice,type Settings} from '../shared/practice'
+import {Partner, type Level} from '../core/partner'
+import {Practice,type Settings} from '../core/practice'
 import {drawFeeder} from './machine'
-import {beach} from './beach'
-import {arena} from './arena'
+import {beach} from '../maps/beach'
+import {arena} from '../maps/arena'
 import {views} from './perspective'
-import {illusionOpacity,illusions} from '../shared/illusion'
-import {stormScene,shockFeedback} from './storm'
+import {drawIllusions} from '../characters/magician/effects'
+import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
-import type {Lineup} from '../shared/roster'
+import type {Lineup} from '../characters/registry'
 import {drawImpact,drawTrail,ending,heavy,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
+import {spriteGroups} from '../characters/assets'
+import {presentation} from '../characters/presentation'
 
-const mechSheets=import.meta.glob<string>('./assets/engineer-{dash,stride,spring,rise,coil,snap,strike,wrap,brake,land,brace,pivot,power,carry,reset,scoop,reach,save,aim,turn,elbow}.webp',
-  {eager:true,query:'?inline',import:'default'})
-const machines=Object.entries(mechSheets).map(([path,url])=>[path.slice(path.lastIndexOf('-')+1,-5),url])
 const status=(p:Match['players'][number])=>p.stun?'stun':p.knock?'knock':p.slow?'slow':''
-
-const mageSheets=import.meta.glob<string>('./assets/magician-{guard,run,takeoff,landing,shots,stride,saves,block,aim,float,uncoil,accelerate,scissor,wrap,descent,recover,plant,whip,brush,recenter,flick}.webp',
-  {eager:true,query:'?inline',import:'default'})
-const sheets=Object.entries(mageSheets).map(([path,url])=>[path.slice(path.lastIndexOf('-')+1,-5),url])
 
 function net(c:Ctx){
   oval(c,NET,FLOOR+3,10,2,'#177266')
@@ -105,19 +99,16 @@ export class Court extends Phaser.Scene {
       this.loadingFailed=true
       status.textContent='资源加载失败，请刷新页面重试'
     })
-    this.load.image('storm-poses',playerSheet)
-    this.load.image('storm-idle',idleArt)
-    for(const [name,url] of machines)this.load.image('mech-'+name,url)
-    for(const [name,url] of sheets)this.load.image('mage-'+name,url)
+    for(const {sprites} of spriteGroups){
+      for(const {key,url} of sprites)this.load.image(key,url)
+    }
   }
   create(){
     if(this.loadingFailed)return
-    preparePlayers(this.textures.get('storm-poses').getSourceImage() as HTMLImageElement,
-      this.textures.get('storm-idle').getSourceImage() as HTMLImageElement)
-    prepareEngineerSprites(Object.fromEntries(machines.map(([name])=>
-      [name,this.textures.get('mech-'+name).getSourceImage() as HTMLImageElement])))
-    prepareMagicianSprites(Object.fromEntries(sheets.map(([name])=>
-      [name,this.textures.get('mage-'+name).getSourceImage() as HTMLImageElement])))
+    for(const {hero,sprites} of spriteGroups){
+      presentation[hero].prepare(Object.fromEntries(sprites.map(({name,key})=>
+        [name,this.textures.get(key).getSourceImage() as HTMLImageElement])))
+    }
     this.textures.addCanvas('arena',arena())
     this.textures.addCanvas('beach',beach())
     this.backdrop=this.add.image(0,0,this.venue).setOrigin(0).setScale(DETAIL)
@@ -231,23 +222,7 @@ export class Court extends Phaser.Scene {
     shockFeedback(c,m,view,this.elapsed,this.reducedMotion.matches)
     const split=m.phase==='play'&&!m.pending&&b.skill==='magician'
     if(split){
-      const fade=illusionOpacity(b)
-      for(const ball of fade?[...illusions(b),b]:[b]){
-        c.save()
-        c.globalAlpha=ball===b?1:fade
-        oval(c,Math.round(view.x(ball.x)),FLOOR,5,1,'#135961a0')
-        if(hit){
-          const path=[]
-          for(let i=Math.min(15,b.ticks);i>=0;i--){
-            const dt=i*STEP
-            path.push({x:view.x(ball.x-ball.vx*Math.expm1(ball.drag*dt)/ball.drag),
-              y:ball.y-ball.vy*dt+ball.gravity*dt*dt/2})
-          }
-          drawTrail(c,path,hit)
-        }
-        shuttle(c,view.x(ball.x),ball.y,Math.atan2(ball.vy,view.direction(ball.vx)),!!m.timeStop)
-        c.restore()
-      }
+      drawIllusions(c,m,view,hit)
     }else if(m.phase==='play') {
       oval(c,Math.round(view.x(b.x)),FLOOR,5,1,'#135961a0')
       if(hit)drawTrail(c,this.trail,hit)

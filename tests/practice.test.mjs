@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Practice,feeds,speeds} from '../shared/practice.ts'
-import {empty,NET,TAPE} from '../shared/match.ts'
+import {Practice,feeds,speeds} from '../core/practice.ts'
+import {empty,NET,TAPE} from '../core/match.ts'
 
 const lineup=['magician','storm']
 const drill=(feed='clear',speed='normal')=>new Practice(lineup,{feed,speed})

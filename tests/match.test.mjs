@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, STEP, FLOOR, NET, TAPE, empty } from '../shared/match.ts'
+import { Match, STEP, FLOOR, NET, TAPE, empty } from '../core/match.ts'
 
 const neutral=[empty(),empty()]
 const hit=(side,shot='clear')=>neutral.map((p,i)=>i===side?{dir:0,shot}:p)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match } from '../shared/match.ts'
+import { Match } from '../core/match.ts'
 import { strikeFor } from '../client/impact.ts'
 
 test('impact sound and animation follow contact quality, including blocks and failed jump attacks',()=>{

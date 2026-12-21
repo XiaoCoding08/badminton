@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,NET,empty} from '../shared/match.ts'
+import {Match,NET,empty} from '../core/match.ts'
 import {views} from '../client/perspective.ts'
 
 for (const side of [0,1]) {

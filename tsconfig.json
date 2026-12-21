@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true,"noEmit":true,
     "types":["vite/client"]
   },
-  "include":["client","shared"]
+  "include":["client/main.ts","characters","core","maps","network","scripts/preview.ts"]
 }

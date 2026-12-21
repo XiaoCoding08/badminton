@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,empty,STEP,TRANSFORM,FLOOR,NET,TAPE} from '../shared/match.ts'
-import {illusionOpacity,illusions} from '../shared/illusion.ts'
-import {OnlineMatch} from '../shared/online.ts'
-import {Partner} from '../shared/partner.ts'
+import {Match,empty,STEP,TRANSFORM,FLOOR,NET,TAPE} from '../core/match.ts'
+import {illusionOpacity,illusions} from '../characters/magician/skill.ts'
+import {OnlineMatch} from '../network/online.ts'
+import {Partner} from '../core/partner.ts'
 
 const lineup=['magician','magician']
 const idle=[empty(),empty()]

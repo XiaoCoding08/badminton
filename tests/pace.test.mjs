@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, empty, rallyBoost, REAL_STEP, STEP } from '../shared/match.ts'
-import { OnlineMatch } from '../shared/online.ts'
+import { Match, empty, rallyBoost, REAL_STEP, STEP } from '../core/match.ts'
+import { OnlineMatch } from '../network/online.ts'
 
 test('all heroes move at 81% of base speed on both sides, including in the air and after a smash',()=>{
   for(const hero of ['storm','magician','engineer']){
