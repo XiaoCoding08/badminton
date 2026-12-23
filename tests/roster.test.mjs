@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, empty, NET, WARNING, STUN, RADIUS, CUT_IN_TICKS, SMASH_WARNING, REAL_STEP } from '../core/match.ts'
+import { Match, empty, WARNING, RADIUS, CUT_IN_TICKS, REAL_STEP, RUN_SPEED, STEP } from '../core/match.ts'
+import { FIELD, MAGNET, TURN, JUDGMENT_RADIUS } from '../characters/storm/skill.ts'
+import {smashSample} from '../core/smash.ts'
 import { OnlineMatch } from '../network/online.ts'
 import { Partner } from '../core/partner.ts'
 
@@ -39,139 +41,211 @@ test('unpowered play keeps normal flight and awards rage only on contact',()=>{
     assert.deepEqual(m.players.map(p=>p.rage),[0,kind==='smash'?10:6])
     assert.equal(m.zones.length,0)
     assert.equal(m.ball.skill,null)
-    for(const field of ['vx','vy','drag','gravity'])assert.equal(m.ball[field],storm.ball[field])
-  }
-})
-
-test('all strokes use the same random opponent court distribution, with a fixed telegraph',()=>{
-  const depths=new Set()
-  for(const seed of [0,325,913,1335,1700,2121]){
-    let first
-    for(const side of [0,1])for(const kind of ['clear','drop','smash']){
-      const m=reply(side,kind,true,seed)
-      const p=m.players[side],foe=m.players[1-side],zone=m.zones[0]
-      assert.equal(p.charges,2)
-      const depth=(zone.x-NET)*p.facing
-      assert.ok(depth>=RADIUS && depth<=NET-21-RADIUS)
-      first??=depth
-      assert.equal(depth,first)
-      depths.add(depth)
-      assert.equal(zone.target,1-side)
-      const delay=kind==='smash'?SMASH_WARNING:WARNING
-      assert.equal(zone.left,delay)
-      const x=zone.x
-      foe.x+=10
-      m.step(idle)
-      assert.equal(zone.x,x)
-      assert.equal(zone.left,delay-1)
+    assert.equal(m.ball.judgment,false)
+    if(kind!=='smash'){
+      assert.equal(storm.ball.judgment,false)
+      for(const field of ['vx','vy','drag','gravity'])assert.equal(m.ball[field],storm.ball[field])
     }
   }
-  assert.ok(depths.size>=5)
 })
 
-test('full meter is held until activation, serve and misses are free, only three returns summon lightning',()=>{
+test('judgment compresses the same smash flight by a factor of 1.2 on both sides',()=>{
+  for(const side of [0,1]){
+    const a=reply(side,'smash',false).ball,b=reply(side,'smash').ball
+    const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-8)
+    assert.equal(b.judgment,true)
+    close(a.duration,b.duration*1.2)
+    const sample=(ball,u)=>{
+      const time=u*ball.duration
+      return {
+        x:ball.x-ball.vx*Math.expm1(-ball.drag*time)/ball.drag,
+        vx:ball.vx*Math.exp(-ball.drag*time),
+        ...smashSample(ball.path,ball.drag,ball.duration,ball.gravity,time)
+      }
+    }
+    for(let i=0;i<=40;i++){
+      const plain=sample(a,i/40),boost=sample(b,i/40)
+      for(const key of ['x','y','receiveY'])close(plain[key],boost[key])
+      for(const key of ['vx','vy'])close(plain[key]*1.2,boost[key])
+    }
+  }
+})
+
+test('field locks both courts at contact, respects telegraph length and never tracks',()=>{
+  assert.ok(Math.abs(WARNING*REAL_STEP-.55)<REAL_STEP/2)
+  for(const side of [0,1])for(const kind of ['clear','drop','smash']){
+    const m=reply(side,kind),p=m.players[side],foe=m.players[1-side],zone=m.zones[0]
+    assert.equal(p.field,FIELD)
+    assert.equal(p.charges,0)
+    assert.equal(zone.target,1-side)
+    assert.equal(zone.radius,kind==='smash'?JUDGMENT_RADIUS:RADIUS)
+    assert.equal(zone.left,WARNING)
+    const x=foe.x
+    foe.x+=10
+    m.step(idle)
+    assert.equal(zone.x,x)
+    assert.equal(zone.left,WARNING-1)
+  }
+})
+
+function returnAt(m,shot='clear',air=false,block=false){
+  const p=m.players[0]
+  m.phase='play'
+  m.last=1
+  Object.assign(p,{swing:0,height:air?50:0,vy:0})
+  Object.assign(m.ball,{x:p.x+15,y:air?104:block?175:165,vx:0,vy:0,gravity:0,drag:1,path:null,smash:block})
+  m.step([{dir:0,shot},empty()])
+  assert.equal(m.last,0)
+}
+
+test('thunder rewards placement on consecutive own contacts, not a block bonus or the score',()=>{
   const m=new Match(0,lineup),p=m.players[0]
+  for(const [shot,expected] of [['drop',6],['clear',18],['clear',24],['lob',30],['drop',36]]){
+    returnAt(m,shot)
+    assert.equal(p.rage,expected)
+  }
+  returnAt(m,'drop',false,true)
+  assert.equal(m.ball.quality,'perfect')
+  assert.equal(p.rage,42)
+  p.rage=98
+  returnAt(m)
+  assert.equal(p.rage,100)
+  assert.ok(m.events.includes('charged'))
+  for(let n=0;n<400&&m.phase!=='ready';n++)m.step(idle)
+  assert.equal(m.phase,'ready')
+  assert.deepEqual(m.players.map(q=>[q.rage,q.lastLane]),[[100,0],[0,0]])
+})
+
+test('field requires a live rally and a full meter, rewards only the first perfect smash',()=>{
+  const m=new Match(0,lineup),p=m.players[0]
+  p.rage=100
+  m.step([{...activate,...hit},empty()])
+  assert.equal(p.rage,100)
+  assert.equal(p.field,0)
   p.rage=99
   m.step([activate,empty()])
-  assert.equal(p.charges,0)
+  assert.equal(p.field,0)
   p.rage=100
-  m.step(idle)
-  assert.equal(p.rage,100)
-  m.step([{...activate,...hit},empty()])
+  m.step([activate,empty()])
+  assert.deepEqual(m.events,['field'])
+  assert.equal(p.cutIn,0)
+  m.step([activate,empty()])
+  assert.equal(p.field,FIELD-1)
+  returnAt(m,'drop',false,true)
+  assert.equal(p.judgmentReady,true)
+  assert.equal(m.ball.judgment,false)
+  assert.equal(p.cutIn,0)
+  returnAt(m,'clear',true)
+  assert.equal(p.cutIn,CUT_IN_TICKS)
+  assert.equal(p.judgmentReady,false)
+  assert.ok(m.events.includes('awaken'))
+  const first=m.ball.duration
+  assert.equal(m.ball.judgment,true)
+  returnAt(m,'clear',true)
+  assert.equal(m.ball.judgment,false)
+  assert.ok(Math.abs(m.ball.duration-first*1.2)<1e-8)
+  assert.ok(!m.events.includes('awaken'))
+  assert.deepEqual(m.zones.map(z=>z.radius),[32,44,32])
   assert.equal(p.rage,0)
-  assert.equal(p.charges,3)
-  assert.equal(m.zones.length,0)
-  assert.equal(m.rally,1)
-  m.step([hit,empty()])
-  assert.equal(p.charges,3)
-  for(let n=0;n<4;n++){
-    m.last=1
-    p.swing=0
-    Object.assign(m.ball,{x:p.x+15,y:165,vx:0,vy:0,gravity:0,drag:1})
-    m.step([hit,empty()])
-    assert.equal(p.charges,Math.max(2-n,0))
-    assert.equal(m.ball.skill,n<3?'storm':null)
-  }
+  p.field=1
+  returnAt(m)
+  assert.equal(p.field,0)
   assert.equal(m.zones.length,3)
+  assert.equal(p.rage,6)
+  assert.equal(m.ball.skill,null)
 })
 
-test('telegraph ends on the indicated tick, lock prevents running and jumping for 0.45s, then releases',()=>{
-  for(const dodge of [false,true]){
+test('both radii include the edge, fixed warnings survive natural expiry, even airborne',()=>{
+  for(const radius of [RADIUS,JUDGMENT_RADIUS])for(const offset of [-45,-44,-38,-32,32,38,44,45]){
     const m=reply(1,'clear'),p=m.players[0]
-    const x=m.zones[0].x+RADIUS+Number(dodge)
-    p.x=x
+    m.players[1].field=1
+    m.zones[0].radius=radius
+    p.x=m.zones[0].x+offset
     for(let n=1;n<WARNING;n++)m.step(idle)
+    assert.equal(p.magnet,0)
+    m.step([{dir:0,jump:true},empty()])
+    const inside=Math.abs(offset)<=radius
+    assert.ok(m.events.includes(inside?'shock':'strike'))
+    assert.equal(p.magnet,inside?MAGNET:0)
+    assert.ok(p.height>0)
     assert.equal(p.stun,0)
-    m.step(idle)
-    assert.ok(m.events.includes(dodge?'strike':'shock'))
-    assert.equal(p.stun,dodge?0:STUN)
-    if(dodge)continue
-    const move=[{dir:1,jump:true},empty()]
-    for(let n=1;n<STUN;n++)m.step(move)
-    assert.equal(p.x,x)
-    assert.equal(p.height,0)
-    m.step(move)
-    assert.ok(p.height>0 && p.x>x)
   }
 })
 
-test('lightning cancels a buffered swing and blocks all actions, even a perfect block',()=>{
-  for(const shot of ['clear','drop','lob']){
-    const m=new Match(0,lineup)
-    m.phase='play'
-    m.last=1
-    const p=m.players[0]
-    Object.assign(p,{buffer:.2,swing:.25,shot:'drop'})
-    Object.assign(m.ball,{smash:true,quality:'perfect',x:p.x+14,y:175,drag:1})
-    m.zones.push({id:1,target:0,x:p.x,left:1})
-    const x=p.x
-    for(let t=0;t<STUN;t++){
-      if(t===1)p.rage=100
-      m.step([{dir:1,jump:true,shot,ultimate:true},empty()])
-      assert.equal(p.stun,STUN-t)
-      assert.deepEqual([p.x,p.height,p.buffer,p.swing,p.charges],[x,0,0,0,0])
-      assert.equal(m.rally,0)
-      assert.equal(m.last,1)
-      assert.equal(p.cutIn,0)
-    }
-    m.step(idle)
-    assert.equal(p.stun,0)
-    assert.equal(m.last,1)
-    m.step([hit,empty()])
-    assert.equal(m.last,0)
-  }
-})
-
-test('an airborne stun holds both coordinates and then continues the same jump',()=>{
-  const m=new Match(1,lineup),p=m.players[0]
-  Object.assign(p,{height:31,vy:130})
-  m.zones.push({id:1,target:0,x:p.x,left:1})
-  for(let n=0;n<STUN;n++)m.step([{dir:1,shot:'clear'},empty()])
-  assert.deepEqual([p.x,p.height,p.vy,p.swing],[115,31,130,0])
+test('lightning permits a buffered precise block and penalizes only the first reversal',()=>{
+  const m=new Match(0,lineup),p=m.players[0]
+  m.phase='play'
+  m.last=1
+  Object.assign(p,{buffer:.2,swing:.25,shot:'drop'})
+  Object.assign(m.ball,{smash:true,quality:'perfect',x:p.x+14,y:175,drag:1})
+  const strike=()=>m.zones.push({id:m.rally,target:0,x:p.x,left:1,radius:32})
+  strike()
   m.step(idle)
-  assert.ok(p.height>31)
+  assert.equal(m.last,0)
+  assert.equal(m.ball.quality,'perfect')
+  assert.equal(p.magnet,MAGNET)
+  function move(dir,factor){
+    const x=p.x
+    m.step([{dir},empty()])
+    assert.ok(Math.abs(p.x-x-dir*RUN_SPEED*STEP*factor)<1e-8)
+  }
+  move(1,1)
+  move(0,1)
+  strike()
+  move(1,1)
+  assert.equal(p.magnet,MAGNET)
+  move(-1,.4)
+  assert.equal(p.magnet,0)
+  assert.equal(p.turnSlow,TURN)
+  for(let t=1;t<TURN;t++)move(-1,.4)
+  move(1,1)
+  move(-1,1)
 })
 
-test('points retain rage and unused charges, never stun or old telegraphs',()=>{
+test('magnet permits a late reversal through the last tick of five seconds only',()=>{
+  const duration=Math.round(5/REAL_STEP)
+  const penalty=Math.round(.30/REAL_STEP)
+  for(const expired of [false,true]){
+    const m=new Match(0,lineup),p=m.players[0]
+    m.phase='play'
+    Object.assign(m.ball,{x:320,y:140,drag:1})
+    m.zones.push({id:1,target:0,x:p.x,left:1,radius:RADIUS})
+    m.step([{dir:1},empty()])
+    for(let tick=1;tick<duration-1+Number(expired);tick++)m.step(idle)
+    const start=p.x
+    for(let i=0;i<penalty;i++){
+      m.step([{dir:-1,jump:i===0},empty()])
+      assert.equal(p.turnSlow,expired?0:penalty-i)
+      assert.ok(p.height>0)
+    }
+    const travel=penalty*RUN_SPEED*STEP*(expired?1:.4)
+    assert.ok(Math.abs(start-p.x-travel)<1e-8)
+    assert.equal(p.magnet,0)
+    m.step(idle)
+    assert.equal(p.turnSlow,0)
+  }
+})
+
+test('point clears active fields, remaining threats and spent meter',()=>{
   const m=reply(1,'drop')
   for(let n=0;n<400&&m.phase!=='ready';n++)m.step(idle)
   assert.equal(m.phase,'ready')
-  assert.deepEqual(m.players.map(p=>[p.rage,p.charges,p.stun]),[[15,0,0],[14,2,0]])
+  for(const p of m.players)assert.deepEqual([p.rage,p.field,p.judgmentReady,p.magnet,p.turnSlow],[0,0,false,0,0])
   assert.deepEqual(m.zones,[])
   assert.equal(m.ball.skill,null)
   assert.deepEqual(m.players.map(p=>p.hero),lineup)
 })
 
-test('the practice partner activates its ultimate and spends a charge on its first return',()=>{
+test('the practice partner opens a field and strikes on its first return',()=>{
   const m=new Match(0,lineup)
   const ai=new Partner('easy',()=>.5)
   m.players[1].rage=100
   for(let t=0;t<170&&m.rally<2;t++)m.step([t?empty():hit,ai.input(m)])
-  assert.equal(m.players[1].charges,2)
+  assert.ok(m.players[1].field>0)
   assert.equal(m.zones.length,1)
 })
 
-test('delayed guest ultimate+drop replays once and converges, including lightning and stun',()=>{
+test('delayed guest ultimate+drop replays once and converges, including lightning and magnetization',()=>{
   const queue=[]
   let tick=0
   const send=pkt=>queue.push({at:tick+5,pkt:structuredClone(pkt)})
@@ -196,34 +270,32 @@ test('delayed guest ultimate+drop replays once and converges, including lightnin
     for(const peer of [host,guest]){
       assert.ok(peer.state.zones.length<=1)
       if(peer.state.zones.length)positions.add(peer.state.zones[0].x)
-      if(peer.state.players[0].stun)seen.add(peer.side)
+      if(peer.state.players[0].magnet)seen.add(peer.side)
     }
   }
   assert.equal(seen.size,2)
   assert.equal(positions.size,1)
   assert.equal(guest.state.stormSeed,host.state.stormSeed)
   assert.deepEqual(guest.state.players,host.state.players)
-  assert.equal(guest.state.players[1].charges,2)
-  assert.equal(host.state.players[1].rage,14)
+  assert.equal(guest.state.players[1].field,0)
+  assert.equal(host.state.players[1].rage,0)
 })
 
-test('a cast leaves flight, movement, cooldowns, lightning and stun on their original timeline',()=>{
+test('a field leaves flight, movement, cooldowns and lightning on their original timeline',()=>{
   const active=new Match(0,lineup,0),plain=new Match(0,lineup,0)
   for(const m of [active,plain]){
     m.step([hit,empty()])
     for(let i=0;i<32;i++)m.step(idle)
     m.step([{dir:1,jump:true,shot:'drop'},empty()])
-    m.zones.push({target:1,x:365,left:18,id:8})
-    m.players[1].stun=4
+    m.zones.push({target:1,x:365,left:18,id:8,radius:32})
     m.players[0].rage=100
   }
-  assert.ok(Math.abs(CUT_IN_TICKS*REAL_STEP-.6)<REAL_STEP/2)
   const motion=m=>m.players.map(p=>[p.x,p.height,p.vy,p.swing,p.buffer,p.stun,p.recovery])
   for(let i=0;i<=CUT_IN_TICKS;i++){
     active.step([{dir:1,ultimate:i===0},{dir:-1}])
     plain.step([{dir:1},{dir:-1}])
-    assert.equal(active.players[0].cutIn,CUT_IN_TICKS-i)
-    assert.equal(active.events.includes('awaken'),i===0)
+    assert.equal(active.players[0].field,FIELD-i)
+    assert.equal(active.events.includes('field'),i===0)
     assert.deepEqual(active.ball,plain.ball)
     assert.deepEqual(active.zones,plain.zones)
     assert.deepEqual(motion(active),motion(plain))
@@ -231,7 +303,7 @@ test('a cast leaves flight, movement, cooldowns, lightning and stun on their ori
 })
 
 test('simultaneous casts allow an immediate serve and jump without spending a charge',()=>{
-  const m=new Match(0,lineup)
+  const m=new Match(0,['magician','magician'])
   for(const p of m.players)p.rage=100
   m.step([{...activate,...hit},{...activate,jump:true,dir:-1}])
   assert.equal(m.rally,1)
@@ -240,8 +312,9 @@ test('simultaneous casts allow an immediate serve and jump without spending a ch
   assert.equal(m.events.filter(e=>e==='awaken').length,1)
 })
 
-test('staggered casts get independent 0.6 second banners and sound cues',()=>{
-  const m=new Match(0,lineup)
+test('staggered casts get independent 0.72 second banners and sound cues',()=>{
+  assert.ok(Math.abs(CUT_IN_TICKS*REAL_STEP-.72)<REAL_STEP/2)
+  const m=new Match(0,['magician','magician'])
   for(const p of m.players)p.rage=100
   m.step([activate,empty()])
   for(let i=1;i<24;i++)m.step(idle)
@@ -252,7 +325,7 @@ test('staggered casts get independent 0.6 second banners and sound cues',()=>{
   assert.deepEqual(m.players.map(p=>p.cutIn),[0,24])
 })
 
-test('same-tick ultimate powers a legal smash for every hero',()=>{
+test('same-tick ultimate powers active heroes and leaves the automatic cannon in control',()=>{
   for(const hero of ['storm','engineer','magician']){
     const m=new Match(0,['storm',hero],0)
     m.players[1].rage=100
@@ -262,31 +335,36 @@ test('same-tick ultimate powers a legal smash for every hero',()=>{
     assert.equal(m.rally,2)
     assert.equal(m.ball.smash,true)
     assert.equal(m.ball.skill,hero)
-    assert.equal(m.players[1].charges,2)
-    assert.equal(m.players[1].cutIn,CUT_IN_TICKS)
+    assert.equal(m.players[1].charges,hero==='magician'?2:0)
+    assert.equal(m.players[1].cutIn,hero==='engineer'?0:CUT_IN_TICKS)
   }
 })
 
-test('a charged smash strikes before it lands, and even a well-positioned defender cannot return it',()=>{
-  const m=reply(1,'smash',true,913)
-  assert.ok(SMASH_WARNING<WARNING)
-  for(let i=0;i<SMASH_WARNING;i++)m.step(idle)
-  const p=m.players[0]
-  assert.equal(m.phase,'play')
-  assert.equal(p.stun,STUN)
+test('the defender can return a perfect smash before the wide lightning reaches them',()=>{
+  const m=reply(1,'smash')
+  for(let i=0;i<WARNING;i++)m.step([i===47?hit:empty(),empty()])
+  assert.equal(m.rally,3)
+  assert.equal(m.last,0)
+  assert.equal(m.players[0].magnet,MAGNET)
+  assert.equal(m.ball.judgment,false)
   assert.equal(m.zones[0].hit,true)
-  Object.assign(m.ball,{x:p.x+18,y:166,vx:0,vy:0})
+})
+
+test('simultaneous fields share one sound without a cut-in',()=>{
+  const m=new Match(0,lineup)
   m.step([hit,empty()])
-  assert.equal(m.last,1)
-  assert.equal(m.rally,2)
-  assert.equal(m.ball.smash,true)
+  for(const p of m.players)p.rage=100
+  m.step([activate,activate])
+  assert.deepEqual(m.events,['field'])
+  for(const p of m.players)assert.deepEqual([p.rage,p.field,p.cutIn],[0,FIELD,0])
 })
 
 test('a late host correction does not replay the guest cut-in or double-spend charges',()=>{
   const packets=[]
   let tick=0
   const send=pkt=>packets.push({at:tick+4,pkt:structuredClone(pkt)})
-  const a=new OnlineMatch(0,0,send,lineup),b=new OnlineMatch(1,0,send,lineup)
+  const pair=['storm','magician']
+  const a=new OnlineMatch(0,0,send,pair),b=new OnlineMatch(1,0,send,pair)
   const counts=[0,0]
   b.rtt=61
   for(const peer of [a,b])peer.state.players[1].rage=100
@@ -305,4 +383,34 @@ test('a late host correction does not replay the guest cut-in or double-spend ch
   assert.equal(a.state.players[1].charges,3)
   assert.equal(a.state.players[1].cutIn,0)
   assert.equal(b.state.players[1].cutIn,0)
+})
+
+test('late guest perfect smash spends one highlight and presents one cut-in per peer',()=>{
+  let tick=0
+  const queue=[]
+  const send=packet=>queue.push({packet:structuredClone(packet),at:tick+5})
+  const peers=[0,1].map(side=>new OnlineMatch(side,0,send,lineup,0))
+  peers[1].rtt=76
+  const cues=[[],[]]
+  for(const peer of peers)peer.state.players[1].rage=100
+  for(;tick<260;tick++){
+    for(const {packet,at} of queue)if(tick===at){
+      const target=peers[packet.type==='state'?1:0]
+      target.receive(packet)
+      target.receive(packet)
+    }
+    peers[1].step(tick===75?{dir:0,jump:true}:tick===109?{...hit,...activate}:empty())
+    peers[0].step(tick===0?hit:empty())
+    for(const {state,side} of peers){
+      for(const event of state.events)if(event==='field'||event==='awaken')cues[side].push(event)
+      if(state.zones.length){
+        assert.equal(state.zones.length,1)
+        assert.equal(state.zones[0].radius,44)
+        assert.equal(state.ball.judgment,true)
+        assert.equal(state.players[1].judgmentReady,false)
+      }
+    }
+  }
+  assert.deepEqual(cues,[['field','awaken'],['field','awaken']])
+  assert.deepEqual(peers[0].state.players,peers[1].state.players)
 })

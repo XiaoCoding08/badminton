@@ -119,14 +119,14 @@ article{margin:36px auto 0;border-top:1px solid var(--rule);padding-top:30px;scr
 </ol>
 <h3>这次核对发现的两个具体问题</h3>
 <p><b>发球有机会选到远伸救球。</b> <a href="../core/match.ts">正常发球起点</a>在身前 48、高 45。用这组值直接调用<a href="../characters/engineer/ground.ts">机械师地面选帧函数</a>，返回 <code>stepHigh</code>。函数优先检查了身前距离，后面的发球分支没有执行。下一次处理时，先区分发球和救球，再核对发球触点能否够到。这里验证的是选帧函数，未改实战。</p>
-<p><b>同一名字有不同计时方式。</b> <a href="../characters/engineer/smash.ts">游戏版跳杀</a>和<a href="engineer-rig-v2/图集时间表.json">骨骼试作</a>都是 36 格，却在不同格触球。游戏还会按高度进入不同姿势。导入新图集时需要分别对齐起跳、击球和触地三个事件，并去掉素材里已经包含的跳跃位移，避免角色在游戏跳高上再叠一次高度。</p>
+<p><b>同一名字有不同计时方式。</b> <a href="../characters/engineer/smash.ts">游戏版跳杀</a>和<a href="engineer/图集时间表.json">骨骼试作</a>都是 36 格，却在不同格触球。游戏还会按高度进入不同姿势。导入新图集时需要分别对齐起跳、击球和触地三个事件，并去掉素材里已经包含的跳跃位移，避免角色在游戏跳高上再叠一次高度。</p>
 <aside><b>下一轮优先级</b>　先验证发球与接球分支，再打磨跑步接起跳、挑球接回位。把地面高远和低手挑球的触球前后各两格并排看，确认一个向高点伸、一个从低处托。最后再补平抽、挡网与吊球的短变化。</aside>
 <p class="minor">这份分析使用本地角色图集与骨骼预览。帧号均从 1 开始。研究材料用于判断运动原理，文中的节奏、遮挡和动作幅度为本游戏选择。<a href="#tabs">回到逐帧观察 ↑</a></p>
 </article></main>
 <script>
 const $=id=>document.getElementById(id)
 const tracks={
-smash:{n:53,start:30,src:'engineer-rig-v2/关节逐帧.png',size:384,cols:8,caption:'骨骼 V2 · 60 Hz 预览，未替换游戏',keys:[
+smash:{n:53,start:30,src:'engineer/关节逐帧.png',size:384,cols:8,caption:'骨骼 V2 · 60 Hz 预览，未替换游戏',keys:[
 [1,'站稳','左脚在前，右脚在后。先看两只靴子和小腿能否接上，再看背包随谁移动。'],
 [8,'压低','髋降到准备低点，后跟抬起。到下一段身体转向上升，脚掌最后离地。'],
 [13,'离地','身体向上伸，左臂逐渐抬起瞄球，右肘打开。注意两条机械臂各自的肩轴。'],

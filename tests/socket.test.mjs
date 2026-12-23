@@ -79,7 +79,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v4',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v7',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -100,6 +100,27 @@ test('clients without the asset readiness handshake cannot join',async t=>{
 test('clients without synchronized contact pauses cannot join',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v3',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without thunder field state cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v4',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without the accelerated judgment smash cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v5',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without the passive cannon follow-up cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v6',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

@@ -1,18 +1,45 @@
-import {FLOOR,CUT_IN_TICKS,type Match,type Player} from '../core/match'
+import {FLOOR,CUT_IN_TICKS,REAL_STEP,type Match,type Player} from '../core/match'
+import judgmentUrl from '../characters/storm/assets/highlights/judgment.png'
+import overdriveUrl from '../characters/engineer/assets/highlights/overdrive.png'
 import {heroes,type Hero} from '../characters/registry'
 import type {Ctx} from './pixels'
 import type {Perspective} from './perspective'
 import {presentation} from '../characters/presentation'
 import {mix} from '../characters/common/jump'
 
+const illustrations={
+  storm:{image:new Image(),url:judgmentUrl,x:.67,y:.46,title:'DIVINE JUDGMENT',name:'神罚降临'},
+  engineer:{image:new Image(),url:overdriveUrl,x:.74,y:.53,title:'FULL THROTTLE',name:'火力全开'}
+}
+export function prepareHighlight(hero:Hero){
+  // Never block joining a room if the optional illustration is unavailable.
+  if(hero==='magician')return
+  const {image,url}=illustrations[hero]
+  if(!image.src||image.complete&&!image.naturalWidth)image.src=url
+}
+
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
+
+// Keep the original wipe and fade speeds. Spend the extra time at full width
+// with the portrait, sheen and particles still moving.
+const motionTicks=Math.round(.6/REAL_STEP)
+function progress(ticks:number){
+  const elapsed=CUT_IN_TICKS-ticks
+  const enter=motionTicks*.16,exit=motionTicks*.35
+  if(elapsed<=enter)return elapsed/motionTicks
+  if(ticks<=exit)return 1-ticks/motionTicks
+  return .16+.49*(elapsed-enter)/(CUT_IN_TICKS-enter-exit)
+}
 
 // Positive local X always points into the court. Flip the lettering back
 // separately so both players read correctly in the guest's mirrored view.
 function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
-  const art=document.getElementById(hero+'Art') as HTMLImageElement
+  const judgment=hero==='storm'
+  const special=hero==='magician'?null:illustrations[hero]
+  const dedicated=special&&special.image.complete&&special.image.naturalWidth>0
+  const art=dedicated?special.image:document.getElementById(hero+'Art') as HTMLImageElement
   const {x,y,zoom,title,ink}=heroes[hero].portrait
-  const accent=heroes[hero].color
+  const accent=judgment?'#ffda7a':heroes[hero].color
   const span=mix(348,239,shared),eye=mix(208,151,shared)
   const enter=1-(1-clamp(t/.16))**3,exit=clamp((t-.65)/.34)**2
   const w=(span+30)*enter-30
@@ -37,9 +64,14 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
     c.save()
     const k=zoom*mix(1,.82,shared)*(1.09-.13*t)
     c.translate(eye-32*(1-enter),0)
-    c.scale(-k,k)
     c.imageSmoothingEnabled=true
-    c.drawImage(art,-x,-y,480,240)
+    if(dedicated){
+      const width=span*(1.22-.13*t)
+      c.drawImage(art,-width*special.x,-width*special.y/3,width,width/3)
+    }else{
+      c.scale(-k,k)
+      c.drawImage(art,-x,-y,480,240)
+    }
     c.restore()
   }
   const shade=c.createLinearGradient(0,0,span,0)
@@ -67,10 +99,10 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
   c.shadowBlur=8
   c.fillStyle=accent
   c.font='bold '+mix(7,6,shared)+'px Georgia, serif'
-  c.fillText((p.side+1)+'P   /   '+title,0,-10)
+  c.fillText((p.side+1)+'P   /   '+(special?.title??title),0,-10)
   c.fillStyle='#fffcee'
   c.font='900 '+mix(28,21,shared)+'px "Songti SC","STSong",serif'
-  c.fillText(heroes[hero].skill,0,mix(18,13,shared))
+  c.fillText(special?.name??heroes[hero].skill,0,mix(18,13,shared))
   c.restore()
   c.strokeStyle=accent
   c.lineWidth=1.6
@@ -138,8 +170,8 @@ function converge(c:Ctx,p:Player,hero:Hero,t:number,eye:number){
 }
 
 function opacity(ticks:number){
-  const progress=1-ticks/CUT_IN_TICKS
-  return Math.min(1,.18+progress*9,(1-progress)*5)
+  const t=progress(ticks)
+  return Math.min(1,.18+t*9,(1-t)*5)
 }
 
 // Each cast has its own clock. Make room as the other portrait enters
@@ -147,20 +179,23 @@ function opacity(ticks:number){
 function sharedSpace(ticks:number,other:number,reduced:boolean){
   if(!other)return 0
   if(reduced||ticks===other)return 1
-  return other>ticks?clamp((1-other/CUT_IN_TICKS)/.08):clamp(other/CUT_IN_TICKS/.08)
+  return clamp((other>ticks?CUT_IN_TICKS-other:other)/(motionTicks*.08))
 }
 
-export function cutIn(c:Ctx,m:Match,view:Perspective,reduced:boolean){
+export function dimArena(c:Ctx,m:Match){
   // Dim the arena only once, behind both players and the live shuttle.
   c.save()
   c.globalAlpha=Math.max(opacity(m.players[0].cutIn),opacity(m.players[1].cutIn))
   c.fillStyle='#05091eb5'
   c.fillRect(0,0,480,252)
   c.restore()
+}
+
+export function cutIn(c:Ctx,m:Match,view:Perspective,reduced:boolean){
   for(const player of m.players){
     if(!player.cutIn||!player.hero)continue
     const p=view.player(player)
-    const t=reduced?.5:1-player.cutIn/CUT_IN_TICKS
+    const t=reduced?.5:progress(player.cutIn)
     const shared=sharedSpace(player.cutIn,m.players[1-player.side].cutIn,reduced)
     c.save()
     c.globalAlpha=opacity(player.cutIn)

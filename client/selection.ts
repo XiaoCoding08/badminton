@@ -13,6 +13,11 @@ const sides=[0,1] as const
 const revealMs=3500
 export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
+export function showSkillKey(hero:Hero){
+  el('#skillKey').textContent=heroes[hero].skill
+  el('#skillTrigger').textContent=hero==='engineer'?'充满后自动强化':'充满后开大'
+  el('aside kbd[data-code=KeyL]').hidden=hero==='engineer'
+}
 function skillDetails(description:string){
   return description.split('<br>').map(line=>
     '<span>'+line.replace(/\d+(?:\.\d+)? *(?:秒|次|%)/g,'<b>$&</b>')+'</span>'
@@ -138,7 +143,7 @@ export class Selection {
     this.render()
     if(this.mode==='online')return this.lock(choice)
     const [left,right]=this.choices
-    if(left&&right&&this.locked.every(Boolean))this.done([left,right],this.mode!=='practice'&&full.checked)
+    if(left&&right&&this.locked.every(Boolean))this.done([left,right],this.mode==='practice'?(el('#practiceFullRage') as HTMLInputElement).checked:full.checked)
   }
   private portrait(i:Side){
     const number=i===this.side?1:2
@@ -176,7 +181,7 @@ export class Selection {
     const hero=choice?.hero??choices[number-1].hero
     const info=heroes[hero]
     if(practice)this.portrait(0)
-    if(i===0)el('#skillKey').textContent=info.skill
+    if(i===0)showSkillKey(hero)
     screen.dataset.hero=hero
     screen.classList.toggle('undecided',!choice)
     screen.style.setProperty('--hero',info.color)
@@ -188,8 +193,11 @@ export class Selection {
     el('.skillTitle small').textContent=info.portrait.title
     el('#skillText').innerHTML=choice?skillDetails(info.description):'点击下方角色，查看海报和技能。'
     el('#ultimateKey').textContent=i?'I':'L'
-    el('#manualSkill').hidden=cpu
-    el('#cpuSkill').hidden=!cpu
+    const passive=hero==='engineer'
+    el('#manualSkill').hidden=cpu||passive
+    el('#cpuSkill').hidden=!cpu||passive
+    el('#passiveSkill').hidden=!passive
+    el('#feedSkill').textContent=passive?'充满后自动强化下一次扣杀':'回球充能，充满后按 L 开大'
     const status=el('#pickLeft')
     if(this.mode==='online')status.textContent=locked?'等待好友锁定…':this.locked[1]?'好友已锁定':'好友选人中'
     else if(this.mode==='duo')status.textContent=number+'P 选择角色'

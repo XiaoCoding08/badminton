@@ -15,6 +15,21 @@ function until(m,condition,input=empty()){
 const serve=m=>until(m,()=>m.phase==='play')
 const finish=m=>until(m,()=>m.phase==='ready')
 
+test('the feeder grades early and timed defensive shots and clears the label on reload',()=>{
+  const m=drill('smash')
+  for(const [at,shot,quality] of [[30,'drop','weak'],[30,'clear','normal'],[53,'drop','normal'],[65,'drop','perfect'],[65,'clear','placed']]){
+    serve(m)
+    assert.equal(m.ball.defence,null)
+    until(m,()=>m.ball.ticks===at)
+    m.step([{dir:0,shot},empty()])
+    until(m,()=>m.last===0)
+    assert.equal(m.ball.defence,shot)
+    assert.equal(m.ball.quality,quality)
+    finish(m)
+    assert.equal(m.result,'回球成功')
+  }
+})
+
 for(const feed of Object.keys(feeds).filter(f=>f!=='random')){
   test('machine '+feed+' clears the tape and changes speed without moving the target',()=>{
     let previous=Infinity
@@ -36,7 +51,7 @@ for(const feed of Object.keys(feeds).filter(f=>f!=='random')){
   })
 }
 
-test('practice keeps feeding and preserves footwork past 11 misses, with no powers or opponent input',()=>{
+test('practice keeps feeding and preserves footwork past 11 misses, with no free rage or opponent input',()=>{
   const m=drill('random')
   const p=m.players[0]
   for(let i=0;i<20;i++)m.step([{dir:-1,ultimate:true},{dir:1,shot:'clear'}])
@@ -114,5 +129,51 @@ test('hitting the net or sending a return long breaks the streak',()=>{
     finish(m)
     assert.equal(m.result,reason)
     assert.deepEqual([m.good,m.total,m.streak],[0,1,0])
+  }
+})
+
+test('feeds build meter, only active heroes cast during reload and the machine cannot return a cannon',()=>{
+  for(const hero of ['storm','magician','engineer']){
+    const m=new Practice([hero,'storm'],{feed:'clear',speed:'normal'})
+    const p=m.players[0]
+    for(let i=1;i<=10;i++){
+      serve(m)
+      until(m,()=>m.ball.ticks===85)
+      m.step([{dir:0,jump:true},empty()])
+      until(m,()=>m.ball.ticks===127)
+      m.step([{dir:0,shot:'clear'},empty()])
+      finish(m)
+      assert.equal(p.rage,i*10)
+      assert.equal(m.players[1].rage,0)
+    }
+    m.step([{dir:0,ultimate:true},empty()])
+    assert.equal(p.rage,hero==='engineer'?100:0)
+    assert.equal(p.charges,hero==='magician'?3:0)
+    assert.equal(p.judgmentReady,hero==='storm')
+    for(let i=1;i<=2;i++){
+      serve(m)
+      assert.equal(m.ball.judgment,false)
+      until(m,()=>m.ball.ticks===85)
+      m.step([{dir:0,jump:true},empty()])
+      until(m,()=>m.ball.ticks===127)
+      m.step([{dir:0,shot:'clear'},empty()])
+      assert.equal(m.ball.skill,hero==='engineer'&&i===2?null:hero)
+      if(hero==='engineer'){
+        assert.equal(p.pursuit,false)
+        assert.equal(m.ball.followUp,false)
+        assert.equal(p.cutIn,0)
+        assert.equal(p.rage,i*10)
+      }else if(hero==='storm'){
+        assert.equal(m.ball.judgment,i===1)
+        assert.equal(m.zones[0].radius,i===1?44:32)
+        assert.equal(m.zones[0].x,m.players[1].x)
+        assert.equal(p.rage,0)
+      }else{
+        assert.equal(p.rage,i*10)
+        assert.equal(p.charges,3-i)
+      }
+      finish(m)
+    }
+    assert.equal(m.good,12)
   }
 })

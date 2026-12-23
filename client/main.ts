@@ -5,10 +5,11 @@ import Phaser from 'phaser'
 import './style.css'
 import './selection.css'
 import {Court,DETAIL} from './game'
-import {rallyBoost,OVERDRIVE} from '../core/match'
+import {FIELD} from '../characters/storm/skill'
+import {rallyBoost,OVERDRIVE,REAL_STEP} from '../core/match'
 import {type Level} from '../core/partner'
 import {heroes,type Hero} from '../characters/registry'
-import {Selection,type Mode} from './selection'
+import {Selection,showSkillKey,type Mode} from './selection'
 import {feeds,speeds,type Settings} from '../core/practice'
 import {machinePreview} from './machine'
 import './practice.css'
@@ -98,7 +99,9 @@ court.playEffect=(e,impact,caster)=>{
     if(impact.recoil)beep(128,.17,0,44)
     if(court.practice||e!=='win'&&e!=='point')return
   }
-  if(e==='awaken'&&caster==='engineer'){
+  if(e==='field'){
+    for(let i=0;i<5;i++)beep(160+i*24,.12,i*.052,68)
+  }else if(e==='awaken'&&caster==='engineer'){
     for(let i=0;i<3;i++)beep(135+i*78,.10,i*.055,410+i*110)
     beep(125,.23,.155,55)
   }else if(e==='awaken'&&caster==='magician'){
@@ -363,7 +366,7 @@ function modal(kind:string){
     change?(target==='home'?'返回主菜单？':court.online?'离开房间？':'切换到'+el('#'+target).textContent+'？'):reset?'重新开始？':away?'比赛暂停':'暂停'
   el('#shade p').textContent=over?court.orderedPlayers.map(p=>p.points).join('  :  ')+'　最长回合 '+m.best+' 拍':
     away?'双方回到游戏页面后自动继续':change&&court.online?'离开后需要重新开房':
-    reset||change?(mode==='practice'?'本次练习统计将清零':'本局比分将清零'):''
+    reset||change?(mode==='practice'?'本次练习统计和技能状态将重置':'本局比分将清零'):''
   el('#cancel').hidden=!(reset||change||over)
   el('#cancel').textContent=over?(court.online?'离开房间':'重新选人'):mode==='practice'?'继续练习':'继续比赛'
   el('#action').textContent=over?'再来一局':change?(target==='home'?'返回主菜单':court.online?'离开房间':'切换模式'):reset?'重新开始':away?'离开房间':'继续'
@@ -404,16 +407,35 @@ court.report=()=>{
   const b=m.ball
   const contact=el('#contact')
   const placement=b.quality==='placed' ? (b.drop?'贴网快吊':'高远压底') : ''
-  const shot=placement || (b.quality==='perfect' ? (b.smash?'完美扣杀':'精准挡网') :
+  const defence=b.defence==='drop' ? (b.quality==='perfect'?'精准挡网':b.quality==='weak'?'挡网弹高':'挡网偏高') :
+    b.defence==='clear' ? (b.quality==='placed'?'挑球压底':b.quality==='weak'?'被动挑球':'挑回后场') : ''
+  const shot=defence || placement || (b.quality==='perfect' ? (b.smash?'完美扣杀':'精准挡网') :
     b.quality==='weak' ? '被动挑球' : b.quality==='low' ? '低点扣杀' : b.smash ? '扣杀' : '')
   const skill=b.skill?heroes[b.skill]:null
-  const feedback=b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
+  const feedback=b.followUp?'火力全开 · 球速 +'+OVERDRIVE.followBonus+'%':b.judgment?'神罚降临 · 球速 +20%':b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
   contact.style.borderColor=skill?.color??''
   const meters=el('#meters')
   const practice=court.practice,stats=el('#practiceStats')
   stats.hidden=!practice
+  meters.hidden=dialog==='room'
+  court.orderedPlayers.forEach((p,i)=>{
+    if(practice&&i)return
+    const bar=meters.children[i] as HTMLElement
+    const key=court.online?(p.side===court.online.side?'L':'好友'):i===1&&court.partner?'电脑':names[i][5]
+    const hero=heroes[p.hero??'storm']
+    const emperor=p.hero==='storm'
+    bar.dataset.side=String(p.side)
+    bar.className=(p.field||p.charges?'active':p.rage===100?'ready':'')+
+      (emperor?' emperor':'')+(p.judgmentReady?' primed':'')+(p.stun?' stun':p.slow?' slow':'')
+    bar.style.setProperty('--amount',(p.field?p.field*100/FIELD:p.charges?p.charges*100/3:p.rage)+'%')
+    if(!i)showSkillKey(p.hero??'storm')
+    bar.children[0].textContent=(practice?'':(p.side+1)+'P ')+hero.name
+    const ready=p.hero==='engineer'?'重炮就绪':emperor&&!practice&&m.phase!=='play'?'天威已满':key.length===1?'按 '+key+' 开大':emperor?'天威已满':'充能已满'
+    bar.children[1].textContent=p.stun?'眩晕 · 无法行动':p.pursuit?'追击 · 完美扣杀':p.knock?'击退':p.slow?'减速 · '+OVERDRIVE.slowPercent+'%':
+      p.field?(p.judgmentReady?'◆ ':'')+'雷场 '+(Math.ceil(p.field*REAL_STEP*10)/10).toFixed(1)+'s':
+      p.charges?hero.skill+' × '+p.charges:p.rage===100?ready:(emperor?'天威 ':'充能 ')+p.rage
+  })
   if(practice){
-    meters.hidden=true
     const {total,good,streak,record,result,feed}=practice
     const values=[good+' / '+total,total?Math.round(100*good/total)+'%':'—',streak,record]
     stats.querySelectorAll('b').forEach((node,i)=>node.textContent=String(values[i]))
@@ -427,19 +449,6 @@ court.report=()=>{
     el('#live').textContent=hint.textContent+' '+contact.textContent+' 成功回球 '+good+' / '+total
     return
   }
-  meters.hidden=dialog==='room'
-  court.orderedPlayers.forEach((p,i)=>{
-    const bar=meters.children[i] as HTMLElement
-    const key=court.online?(p.side===court.online.side?'L':'好友'):i===1&&court.partner?'电脑':names[i][5]
-    bar.dataset.side=String(p.side)
-    bar.className=(p.charges?'active':p.rage===100?'ready':'')+(p.stun?' stun':p.slow?' slow':'')
-    bar.style.setProperty('--amount',(p.charges?p.charges*100/3:p.rage)+'%')
-    const hero=heroes[p.hero??'storm']
-    if(!i)el('#skillKey').textContent=hero.skill
-    bar.children[0].textContent=(p.side+1)+'P '+hero.name
-    bar.children[1].textContent=p.stun?'眩晕 · 无法行动':p.knock?'击退':p.slow?'减速 · '+OVERDRIVE.slowPercent+'%':p.charges?hero.skill+' × '+p.charges:
-      p.rage===100?(key.length===1?'按 '+key+' 开大':'怒气已满'):'怒气 '+p.rage
-  })
   contact.hidden=m.phase!=='play'||!feedback
   contact.textContent=feedback
   contact.className=b.skill==='magician'?'normal':b.quality==='perfect' && b.drop ? 'block' : b.quality
@@ -494,7 +503,7 @@ window.addEventListener('keydown',e=>{
   const k=bindings[side].indexOf(e.code)
   if(k<3||mode!=='duo')caps.get(e.code)?.classList.add('pressed')
   if(k===2)court.inputs[side].jump=true
-  if(k===5&&mode!=='practice')court.inputs[side].ultimate=true
+  if(k===5)court.inputs[side].ultimate=true
   if(k===3||k===4)court.inputs[side].shot=k===3?'clear':'drop'
 })
 window.addEventListener('keyup',e=>{

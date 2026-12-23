@@ -118,9 +118,10 @@
         <div class="skillTitle"><strong></strong><small></small></div>
         <p id="skillText"></p>
         <div class="skillControls">
-          <span id="manualSkill">满怒按 <kbd id="ultimateKey"></kbd> 释放</span>
+          <span id="manualSkill">充满后按 <kbd id="ultimateKey"></kbd> 释放</span>
+          <span id="passiveSkill" hidden>被动 · 充满后自动强化扣杀</span>
           <span id="cpuSkill" hidden>电脑自动释放</span>
-          <label id="fullOption"><input type="checkbox" id="fullRage">满怒开局</label>
+          <label id="fullOption"><input type="checkbox" id="fullRage">开局充能 100%</label>
         </div>
       </div>
       <div class="showdown" aria-hidden="true">
@@ -159,7 +160,10 @@
         </div>
         <div id="portraits" role="group" aria-label="选择角色"></div>
       </div>
-      <div id="feedTips"><strong>连续喂球</strong>看准黄色落点，移动到球后方挥拍。回球过网并落在对场内算成功。</div>
+      <div id="feedTips">
+        <strong>连续喂球</strong><span id="feedSkill">回球充能，充满后按 L 开大</span>
+        <label><input type="checkbox" id="practiceFullRage">开局充能 100%</label>
+      </div>
     </section>
     <div id="room" hidden>
       <div class="panel lobby">
@@ -201,7 +205,7 @@
     <div class="control"><kbd data-code="KeyW">W</kbd><span>跳跃</span></div>
     <div class="control"><kbd data-code="KeyJ">J</kbd><span><span id="serveKey">发球 / </span>高远球<b>起跳后扣杀</b></span></div>
     <div class="control"><kbd data-code="KeyK">K</kbd><span>地面 / 空中吊球<b>接杀时挡网</b></span></div>
-    <div class="control"><kbd data-code="KeyL">L</kbd><span>满怒开大<b id="skillKey">角色奥义</b></span></div>
+    <div class="control"><kbd data-code="KeyL">L</kbd><span><span id="skillTrigger">充满后开大</span><b id="skillKey">角色奥义</b></span></div>
     <div class="control" id="practiceKey"><kbd data-code="Space">空格</kbd><span>暂停 / 继续</span></div>
   </aside>
 </main>

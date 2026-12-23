@@ -151,6 +151,118 @@ test('a short block punishes a stationary attacker, but forward recovery saves i
   }
 })
 
+function defend(m,shot,at){
+  const input=[empty(),empty()]
+  for(let tick=1;tick<=90 && m.phase==='play' && m.rally===2;tick++){
+    input[1-m.last].shot=tick===at?shot:undefined
+    m.step(input)
+  }
+  return m
+}
+
+test('the same smash rewards a timed block and gives a safer deep option on both sides',()=>{
+  for(const side of [0,1]){
+    for(const [shot,press,quality,depth] of [
+      ['drop',25,'weak',96],['drop',38,'normal',74],['drop',50,'perfect',38],
+      ['drop',60,'weak',96],['clear',25,'normal',182],['clear',50,'placed',208],
+      ['clear',60,'normal',182],['clear',67,'weak',96]
+    ]){
+      const m=attack('clear',side)
+      const p=m.players[1-side]
+      p.hero='magician'
+      defend(m,shot,press)
+      assert.equal(m.rally,3)
+      assert.equal(m.ball.defence,shot)
+      assert.equal(m.ball.quality,quality)
+      assert.equal(m.ball.drop,shot==='drop' && quality!=='weak')
+      assert.equal(p.rage,quality==='perfect'?12:6)
+      land(m)
+      assert.ok(Math.abs((m.ball.x-NET)*p.facing-depth)<1)
+    }
+  }
+})
+
+test('a premature block sits up for a real second smash, a precise block stays below it',()=>{
+  for(const press of [25,50]){
+    const m=defend(attack('clear'),'drop',press)
+    for(let n=1;n<=85;n++){
+      m.step([empty(),{dir:m.players[1].x>315?-1:0,jump:n===55,shot:n===85?'clear':undefined}])
+    }
+    if(press===25){
+      assert.equal(m.rally,4)
+      assert.equal(m.ball.defence,null)
+      assert.ok(m.ball.smash)
+      assert.equal(m.ball.quality,'perfect')
+    }else assert.ok(!m.ball.smash)
+  }
+})
+
+test('precision narrows with power and even a timed block pops up against the cannon',()=>{
+  const counts=[]
+  for(const kind of ['normal','perfect','judgment','engineer']){
+    const seed=new Match(0,['magician',kind==='engineer'?'engineer':'storm'],0)
+    if(kind==='engineer')seed.players[1].rage=100
+    if(kind==='judgment')Object.assign(seed.players[1],{field:600,judgmentReady:true})
+    for(let i=0;i<=109;i++){
+      seed.step([{dir:0,shot:i===0?'clear':undefined},
+        {dir:0,jump:i===(kind==='normal'?84:75),shot:i===109?'clear':undefined}])
+    }
+    assert.equal(seed.ball.judgment,kind==='judgment')
+    assert.equal(seed.ball.skill==='engineer',kind==='engineer')
+    let count=0
+    for(let at=1;at<=85;at++){
+      const replay=shot=>defend(Object.assign(new Match(),structuredClone(seed)),shot,at)
+      const k=replay('drop'),j=replay('clear')
+      assert.equal(k.rally,j.rally)
+      if(kind==='engineer' && k.rally===3){
+        assert.equal(k.ball.quality,'weak')
+        assert.equal(k.ball.drop,false)
+        assert.equal(k.players[0].rage,6)
+        if(at===42)assert.equal(j.ball.quality,'placed')
+      }
+      if(k.rally===3 && k.ball.quality==='perfect')count++
+    }
+    counts.push(count)
+  }
+  assert.ok(counts.slice(1).every((n,i)=>n<counts[i]),counts.join(','))
+  assert.equal(counts[3],0)
+})
+
+test('a cannon block floats to midcourt long enough to land, jump again and earn a free smash',()=>{
+  for(const side of [0,1])for(const jump of [75,84])for(const press of [22,42,52]){
+    const m=new Match(1-side,['engineer','engineer'],0)
+    m.players[side].rage=100
+    for(let i=0;i<=109;i++){
+      const inputs=[empty(),empty()]
+      if(i===0)inputs[1-side].shot='clear'
+      inputs[side]={dir:0,jump:i===jump,shot:i===109?'clear':undefined}
+      m.step(inputs)
+    }
+    assert.equal(m.ball.skill,'engineer')
+    defend(m,'drop',press)
+    assert.equal(m.ball.defence,'drop')
+    assert.equal(m.ball.quality,'weak')
+    assert.equal(m.players[side].pursuit,true)
+    const path=Object.assign(new Match(),structuredClone(m))
+    let peak=FLOOR
+    for(let i=0;i<200 && path.phase==='play';i++){
+      path.step([empty(),empty()])
+      peak=Math.min(peak,path.ball.y)
+    }
+    assert.equal(path.reason,'落地')
+    assert.ok(Math.abs(peak-70)<.1)
+    assert.ok(Math.abs((NET-path.ball.x)*m.players[side].facing-96)<1)
+    for(let i=1;i<=105;i++){
+      const inputs=[empty(),empty()],p=m.players[side]
+      inputs[side]={dir:Math.abs(p.x-NET)>75?p.facing:0,jump:i===67,shot:i===105?'clear':undefined}
+      m.step(inputs)
+    }
+    assert.equal(m.ball.followUp,true)
+    assert.equal(m.ball.quality,'perfect')
+    assert.ok(m.events.includes('awaken'))
+  }
+})
+
 test('a perfectly timed jump drives the same high shuttle faster and steeper on both sides',()=>{
   for(const side of [0,1]){
     const normal=attack('clear',side,84), perfect=attack('clear',side)
@@ -261,7 +373,7 @@ test('guest replay matches each authoritative smash position after delayed, dupl
     const queue=[],seen=new Map(),lineup=['storm','engineer']
     const send=packet=>queue.push({at:step+4,packet:JSON.parse(JSON.stringify(packet))})
     const host=new OnlineMatch(0,0,send,lineup,5),guest=new OnlineMatch(1,0,send,lineup,5)
-    for(const peer of [host,guest])peer.state.players[1].charges=1
+    for(const peer of [host,guest])peer.state.players[1].rage=100
     for(;step<230;step++){
       for(const {at,packet} of queue)if(at===step){
         const peer=packet.type==='state'?guest:host

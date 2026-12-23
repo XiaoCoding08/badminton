@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天才机械师 · 霸王重炮</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#75f3e5;--gold:#ffb451;--line:#2d3b4b;--dim:#a4b5c6}
+body{margin:0;min-height:100vh;color:#f7faff;background:radial-gradient(ellipse at 65% 0,#203044,transparent 70%),#080f19;font:15px/1.55 system-ui,"PingFang SC",sans-serif}
+main{max-width:990px;margin:auto;padding:20px}
+header,.row,.tools,.label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:15px}
+h1,h2,p{margin:0}
+h1{font-size:22px;letter-spacing:1px}
+h1 span{font-size:16px;color:var(--gold);font-weight:600;margin-right:15px}
+h1 span:before{content:"";display:inline-block;width:19px;height:15px;background:repeating-linear-gradient(90deg,var(--gold) 0 4px,transparent 4px 7px);transform:skewX(-25deg);vertical-align:-1px;margin-right:10px}
+small,.muted{color:var(--dim);font-size:13px}
+.hero{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:4.6;background:repeating-linear-gradient(-56deg,#ffb14d22 0 2px,transparent 3px 11px),linear-gradient(110deg,#171925 12%,#ac4e21,#ffbb62 80%,#1a4553);clip-path:polygon(2% 0,100% 0,98% 100%,0 100%);border-block:2px solid #ffbc65;display:flex;flex-direction:column;justify-content:center;padding-left:5%}
+.hero img{position:absolute;width:100%;left:0;top:50%;transform:translateY(-54%);z-index:-2}
+.hero:before,.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,#070f1dfc 6%,#151924e6 24%,transparent 56%)}
+.hero:after{background:linear-gradient(115deg,transparent 42%,#ffefb2aa 47%,white 49%,transparent 50%);transform:translateX(-100%)}
+.flash:after{animation:shine .5s ease-out}
+.flash img{animation:focus .6s ease-out}
+@keyframes shine{to{transform:translateX(100%)}}
+@keyframes focus{from{transform:translate(-4%,-54%) scale(1.16);filter:brightness(1.5)}}
+.hero b{font:italic 800 12px system-ui;letter-spacing:.18em;color:var(--ice)}
+.hero h2{font-size:clamp(30px,6vw,62px);line-height:1.3;letter-spacing:.03em;transform:skew(-10deg);color:#fff6df;text-shadow:2px 3px #b84b18,4px 6px #371d17}
+.hero p{margin-top:9px;color:#ffe3bc;font-weight:650;font-size:clamp(12px,1.6vw,16px)}
+section{background:#121d2bef;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-top:15px}
+h2{font-size:18px}
+button{font:inherit;font-weight:600;color:#eef3fa;cursor:pointer;border:1px solid #37475c;border-radius:7px;background:#203044;padding:8px 14px;transition:background .15s}
+button:hover{filter:brightness(1.2)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+.text{background:transparent;color:var(--dim);font-size:13px;border:none;padding:5px}
+.tools{gap:10px;justify-content:flex-start}
+#charge{flex:1}
+.cells{transform:skew(-12deg);display:flex;gap:9px;margin:10px 4px 15px}
+.cell{display:flex;flex:1;gap:3px;padding:3px;border:1px solid #546173;border-radius:3px}
+.cell i{height:16px;background:#344353;flex:1}
+.cell i.on{background:linear-gradient(#ffdd8c,#ff952f);box-shadow:0 0 7px #ffac4255}
+.full .cell i.on{background:linear-gradient(#abfff1,#38caba);box-shadow:0 0 9px #65fff355}
+#energy{font:bold 18px monospace;color:var(--gold)}
+.full #energy,.accent{color:var(--ice)}
+#panel{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+.gain button{flex:1;font-size:14px;padding:6px 0;white-space:nowrap}
+.gain em{font-style:normal;color:var(--gold)}
+.actions button{flex:1;padding:10px 0}
+kbd{display:inline-block;border:1px solid currentColor;border-radius:4px;font:700 14px monospace;padding:2px 6px;margin-right:7px}
+#smash{background:linear-gradient(110deg,#ffca74,#ff993b);border-color:#ffbe6c;color:#211811}
+#arm[aria-pressed=true]{color:var(--ice);border-color:#38867f;background:#11323b}
+#feedback{color:#ffdc9e;margin-top:10px;min-height:3em;font-size:14px}
+.spec{border-top:1px solid var(--line);margin-top:15px;padding-top:11px;color:#cdd9e6;font-size:14px}
+.spec strong{color:var(--gold);margin-right:8px}
+.courts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.court{position:relative;aspect-ratio:2.24;overflow:hidden;background:linear-gradient(#0e1b2e,#1a3651 80%,#468b92 80% 81%,#133b45 81%);border-radius:7px;--color:var(--gold)}
+.court:last-child{--color:var(--ice)}
+.label{position:absolute;inset:10px 14px auto;font-size:14px;font-weight:bold;z-index:1}
+.num{color:var(--color);font:bold 20px monospace}
+.court:before{content:"";position:absolute;inset:51% 0 25%;opacity:.25;background:repeating-linear-gradient(90deg,#0b1b32 0 13px,transparent 13px 16px),repeating-linear-gradient(0deg,#0b1b32 0 2px,transparent 2px 11px)}
+.actor{position:absolute;width:62.2222%;aspect-ratio:1;bottom:19%;transform:translate(-50%,16.0714%);overflow:hidden}
+.actor img{display:block;width:600%;position:absolute;image-rendering:pixelated}
+.measure{position:absolute;bottom:9%;left:33.8889%;height:4px;background:var(--color);box-shadow:0 0 10px var(--color)}
+.measure:before,.measure:after{content:"";position:absolute;bottom:-3px;width:2px;height:11px;background:var(--color)}
+.measure:after{right:0}
+.measure:before{left:0;height:52px;background:repeating-linear-gradient(0deg,#ffffff80 0 4px,transparent 4px 7px)}
+#time{flex:1;accent-color:var(--ice);min-width:0;cursor:pointer}
+output{font:600 14px monospace;color:var(--ice);min-width:55px;text-align:right}
+#play{font-size:14px;padding:6px 13px}
+#compare .muted{margin-top:8px}
+@media(max-width:760px){
+main{padding:12px}#panel{grid-template-columns:1fr;gap:14px}
+section{padding:14px}#feedback{min-height:0}.hero{aspect-ratio:3.6}.hero p{margin-top:4px}.hero b{font-size:10px}
+h1{font-size:18px}h1 span{font-size:13px;margin-right:9px}header small{font-size:11px}
+.courts{grid-template-columns:1fr}.court{width:100%;max-width:485px;margin:auto}
+}
+@media(max-width:520px){
+.hero{aspect-ratio:3.15}.hero p{max-width:45%;line-height:1.4}.hero b{letter-spacing:.06em}.hero:before{background:linear-gradient(90deg,#070f1de8 10%,transparent 65%)}
+h2{font-size:16px}.spec{font-size:13px}.label{font-size:13px;inset:6px 10px auto}.num{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.flash:after,.flash img{animation:none}}
+</style>
+<main>
+<header><h1><span>天才机械师</span>霸王重炮</h1><small>历史方案 · 未采用</small></header>
+<div class="hero">
+<img src="../assets/highlights/overdrive.png" alt="机械师护目镜下的双眼特写">
+<b>OVERDRIVE &nbsp; // &nbsp; 03</b>
+<h2>超频追击</h2>
+<p>满电重扣消耗两格，落地即可全速追球</p>
+</div>
+<section>
+<div id="panel">
+<div id="charge">
+<div class="row"><h2>背包电量　<span id="energy"></span></h2>
+<div><button class="text" id="clear">清空</button><button class="text" id="reset">满电重试 ↻</button></div></div>
+<div class="cells" aria-hidden="true"></div>
+<div class="tools gain"><button data-add="1">回球 <em>+1</em></button><button data-add="2">接杀 <em>+2</em></button><button data-add="3">精准挡网 <em>+3</em></button></div>
+</div>
+<div>
+<div class="tools actions">
+<button id="arm"><kbd>L</kbd><span></span></button><button id="smash"><kbd>J</kbd><span></span></button>
+</div>
+<p id="feedback" role="status"></p>
+</div>
+</div>
+<p class="spec"><strong>单格重炮</strong>每格 4 点。球速 +15%，对手接起后被击退 36 单位，减速 25% 持续 0.6 秒。满电多花一格，换取落地助推。</p>
+</section>
+<section id="compare">
+<div class="row"><h2>落地后持续前进</h2><strong class="accent" id="delta"></strong></div>
+<div class="courts">
+<div class="court"><div class="label">普通重炮<span class="num"></span></div><div class="measure"></div><div class="actor"><img src="../assets/sprites/engineer-run.png" alt=""></div></div>
+<div class="court"><div class="label">超频追击<span class="num"></span></div><div class="measure"></div><div class="actor"><img src="../assets/sprites/engineer-run.png" alt=""></div></div>
+</div>
+<div class="tools"><button id="play">慢放对比</button><input aria-label="落地后的模拟步数" type="range" min="0" max="33" value="33" id="time"><output for="time"></output></div>
+<p class="muted">同一起点，按住前进 0.25 秒。助推只恢复跑速，仍需自己选方向，再次起跳的时机不变。</p>
+</section>
+</main>
+<script>
+const $ = s => document.querySelector(s)
+const energy = $('#energy'), arm = $('#arm'), time = $('#time')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let points, armed, animation
+$('.cells').innerHTML = '<div class="cell"><i></i><i></i><i></i><i></i></div>'.repeat(3)
+function show(message) {
+  if (points < 4) armed = false
+  energy.textContent = points + ' / 12'
+  $('#charge').classList.toggle('full',armed && points === 12)
+  document.querySelectorAll('.cell i').forEach((cell,i)=>cell.classList.toggle('on',i<points))
+  arm.setAttribute('aria-pressed',String(armed))
+  $('#arm span').textContent = armed ? '关闭重炮' : '开启重炮'
+  $('#smash span').textContent = !armed ? '普通扣杀' : points === 12 ? '超频扣杀' : '重炮扣杀'
+  $('#feedback').textContent = message
+}
+function reset(full) {
+  points = full ? 12 : 0
+  armed = full
+  stop()
+  draw(33)
+  show(full ? '满电，重炮已开启。按 J 触发超频追击，再按一次 J 用掉最后一格。' : '每格 4 点。试试接两次扣杀，再按 L 开启重炮。')
+}
+$('#reset').onclick = () => reset(true)
+$('#clear').onclick = () => reset(false)
+document.querySelectorAll('[data-add]').forEach(btn=>btn.onclick = ()=>{
+  points = Math.min(points + Number(btn.dataset.add),12)
+  show(points < 4 ? '还差 ' + (4-points) + ' 点充满第一格。' : !armed ? '按 L 开启重炮，或继续攒电。' : points===12 ? '已满电，下一次有效扣杀将触发超频追击。' : '重炮已开启。现在扣杀消耗一格，也可以继续攒电。')
+})
+arm.onclick = () => {
+  if (points<4) return show('电量不足，攒满一格才能开启重炮。')
+  armed = !armed
+  show(!armed ? '重炮已关闭，普通扣杀可以继续回电。' : points===12 ? '重炮已开启。按 J 消耗两格触发超频追击。' : '重炮已开启。按 J 消耗一格，打出霸王重炮。')
+}
+$('#smash').onclick = () => {
+  if (!armed) {
+    points = Math.min(points+1,12)
+    return show(points === 12 ? '普通扣杀。电量已满，按 L 开启重炮。' : '普通扣杀，回电 1 点。')
+  }
+  if (points<12) {
+    points -= 4
+    return show('霸王重炮！消耗一格，球速提高 15%。' + (points<4 ? '电量不足，重炮已关闭。' : '重炮仍然开启。'))
+  }
+  points -= 8
+  show('超频追击！消耗两格，落地即可全速移动。还剩一格重炮。')
+  const hero = $('.hero')
+  hero.classList.remove('flash')
+  void hero.offsetWidth
+  hero.classList.add('flash')
+  if (reduced.matches) draw(33)
+  else play()
+}
+document.addEventListener('keydown',e=>{
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.code==='KeyL') arm.click()
+  if (e.code==='KeyJ') $('#smash').click()
+})
+// Match runs 132 steps per second. Movement uses the simulation's 1/120 step.
+function draw(step) {
+  time.value=step
+  $('output').textContent = Math.round(step*1000/132)+' ms'
+  const distances = [50,202].map(speed=>step*speed*.81/120)
+  $('#delta').textContent = '多走 '+(distances[1]-distances[0]).toFixed(1)+' 单位'
+  document.querySelectorAll('.court').forEach((court,i)=>{
+    const d = distances[i], frame = Math.floor(d/3)%16
+    court.querySelector('.num').textContent = d.toFixed(1)
+    court.querySelector('.measure').style.width = d/180*100+'%'
+    court.querySelector('.actor').style.left = (61+d)/180*100+'%'
+    const img = court.querySelector('img')
+    img.style.left = -100*(frame%6)+'%'
+    img.style.top = -100*Math.floor(frame/6)+'%'
+  })
+}
+function stop(){
+  cancelAnimationFrame(animation)
+  animation = null
+  $('#play').textContent = '慢放对比'
+}
+function play(from=0){
+  stop()
+  $('#play').textContent = '暂停对比'
+  const start = performance.now()-from*1500/33
+  function tick(now) {
+    const step = Math.min(33, Math.floor(Math.max(0,now-start)*33/1500))
+    draw(step)
+    if (step<33) animation = requestAnimationFrame(tick)
+    else stop()
+  }
+  tick(start)
+}
+time.oninput = () => { stop(); draw(+time.value) }
+$('#play').onclick = () => animation ? stop() : play(+time.value % 33)
+reset(true)
+</script>
+</html>

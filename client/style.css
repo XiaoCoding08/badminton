@@ -195,9 +195,14 @@ main:not(.home) #titleScreen,main:not(.home) .menuIcon,.home nav svg:not(.menuIc
 #meters i{grid-column:1/-1;background:#374261;height:.73cqw;position:relative}
 #meters i::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--amount);background:var(--team)}
 #meters .ready,#meters .active{border-color:#ffe94a;color:#ffea52}
+#meters .pursuit{border-color:#63f4ed;color:#87fff5}
 #meters .ready i::before{background:#ffde20}
 #meters .active i{background:linear-gradient(90deg,#60faff var(--amount),#384572 var(--amount))}
 #meters .active i::before{inset:0;width:100%;background:repeating-linear-gradient(90deg,transparent 0 calc(33.33% - .25cqw),#0b1430 calc(33.33% - .25cqw) 33.33%)}
+#meters .emperor:not(.active) i::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - .22cqw),#091331 0 20%)}
+#meters .emperor.active{border-color:#62ebff;color:#88faff}
+#meters .emperor.active i::before{background:none}
+#meters .emperor.active.primed{border-color:#ffdc70;color:#ffdc70}
 #meters .stun{border-color:#ff9a37;color:#ffd660}
 #hint.combo{top:auto;left:2%;bottom:1%;transform:none;font-size:1.07cqw}
 #latency{top:auto;bottom:1%;font-size:1.12cqw}
