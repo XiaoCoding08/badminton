@@ -34,20 +34,15 @@ const decoded=new Map<string,HTMLImageElement>()
 const prepared=new Set<Hero>()
 
 // A slow transfer is fine. Only time out when there has been no progress.
-async function download(job:Job,signal:AbortSignal,progress:(bytes:number)=>void){
-  const url=new URL(job.url,location.href)
-  if(url.protocol==='data:'){
-    job.image.src=job.url
-    await job.image.decode()
-    return
-  }
-  if(job.attempt>1)url.searchParams.set('retry',String(Date.now()))
+async function fetchImage(file:Picture,signal:AbortSignal,progress:(bytes:number)=>void,attempt=0){
+  const url=new URL(file.url,location.href)
+  if(attempt>1)url.searchParams.set('retry',String(Date.now()))
   const controller=new AbortController()
   const abort=()=>controller.abort()
   signal.addEventListener('abort',abort)
   let timer=window.setTimeout(abort,30000)
   try{
-    const response=await fetch(url,{signal:controller.signal})
+    const response=await fetch(url,{signal:controller.signal,priority:attempt?'high':'low'})
     if(!response.ok||!response.body)throw Error('HTTP '+response.status)
     const reader=response.body.getReader()
     const parts:BlobPart[]=[]
@@ -60,19 +55,129 @@ async function download(job:Job,signal:AbortSignal,progress:(bytes:number)=>void
       timer=window.setTimeout(abort,30000)
     }
     const blob=new Blob(parts,{type:response.headers.get('Content-Type')||''})
-    if(blob.size!==job.bytes)throw Error('Incomplete image')
-    const src=URL.createObjectURL(blob)
-    try{
-      job.image.src=src
-      await job.image.decode()
-    }finally{URL.revokeObjectURL(src)}
+    if(blob.size!==file.bytes)throw Error('Incomplete image')
+    return blob
   }finally{
     clearTimeout(timer)
     signal.removeEventListener('abort',abort)
   }
 }
 
-// One queue per selection. A second lock appends jobs without restarting the first.
+async function decode(image:HTMLImageElement,blob:Blob){
+  const src=URL.createObjectURL(blob)
+  try{
+    image.src=src
+    await image.decode()
+  }finally{URL.revokeObjectURL(src)}
+}
+
+type Transfer={
+  controller:AbortController,loaded:number,report?:(bytes:number)=>void,done:Promise<void>
+}
+const sheets=spriteGroups.flatMap(({hero,sprites})=>sprites.map(file=>({...file,hero})))
+const connection=(navigator as Navigator & {connection?:{saveData?:boolean,effectiveType?:string}}).connection
+
+// Keep menu downloads compressed. Expanding every sheet would cost ~243 MB.
+// Only the current picks get speculative decodes, never a blocking progress UI.
+class Preload {
+  private blobs=new Map<string,Blob>()
+  private previews=new Map<string,HTMLImageElement>()
+  private running=new Map<string,Transfer>()
+  private failed=new Set<string>()
+  private queue:Picture[]=[]
+  private focus=new Set<string>()
+  private limit=0
+  private enabled=false
+  private lineup?:Hero[]=[]
+
+  start(){
+    this.enabled=true
+    const resume=()=>{if(this.lineup)this.plan(this.lineup)}
+    document.addEventListener('visibilitychange',resume)
+    resume()
+  }
+  plan(lineup:Hero[]){
+    this.lineup=lineup
+    if(!this.enabled)return
+    const slow=connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType??'')
+    const menu=!lineup.length
+    this.limit=slow||document.hidden||menu&&connection?.effectiveType==='3g'?0:menu?2:4
+    const picks=sheets.filter(s=>lineup.includes(s.hero))
+    this.focus=new Set(picks.map(s=>s.url))
+    for(const url of this.previews.keys())if(!this.focus.has(url))this.previews.delete(url)
+    // Favour the last lineup on repeat visits, then finish small files first.
+    let recent:string[]=[]
+    if(menu)try{recent=localStorage.getItem('shuttle.lineup')?.split(',')??[]}catch{}
+    this.queue=(menu?[...sheets]:picks).sort((a,b)=>
+      Number(recent.includes(b.hero))-Number(recent.includes(a.hero))||a.bytes-b.bytes)
+    this.pump()
+  }
+  private pump(){
+    while(this.running.size<this.limit&&this.queue.length){
+      const file=this.queue.shift()!
+      const url=file.url
+      if(decoded.has(url)||this.previews.has(url)||this.failed.has(url)||this.running.has(url)||
+         url.startsWith('data:')||this.blobs.has(url)&&!this.focus.has(url))continue
+      const task:Transfer={controller:new AbortController(),loaded:0,done:Promise.resolve()}
+      this.running.set(url,task)
+      task.done=this.warm(file,task).catch(()=>{
+        if(!task.controller.signal.aborted)this.failed.add(url)
+      }).finally(()=>{
+        this.running.delete(url)
+        this.pump()
+      })
+    }
+  }
+  private async warm(file:Picture,task:Transfer){
+    const {url}=file
+    const {signal}=task.controller
+    const blob=this.blobs.get(url)??await fetchImage(file,signal,n=>{
+      task.loaded+=n
+      task.report?.(n)
+    })
+    if(signal.aborted)return
+    this.blobs.set(url,blob)
+    if(!this.focus.has(url))return
+    const image=new Image()
+    try{await decode(image,blob)}catch(e){this.blobs.delete(url);throw e}
+    if(!signal.aborted&&this.focus.has(url))this.previews.set(url,image)
+  }
+
+  // Adopt matching transfers, including their byte counts. No unselected
+  // sprite can block a match or keep competing with a locked lineup.
+  stop(lineup:Hero[]=[]){
+    this.lineup=undefined
+    this.limit=0
+    this.focus=new Set(sheets.filter(s=>lineup.includes(s.hero)).map(s=>s.url))
+    for(const [url,task] of this.running)if(!this.focus.has(url))task.controller.abort()
+    for(const url of this.previews.keys())if(!this.focus.has(url))this.previews.delete(url)
+  }
+  async download(job:Job,signal:AbortSignal,progress:(n:number)=>void){
+    const {url}=job
+    if(url.startsWith('data:')){
+      job.image.src=url
+      return job.image.decode()
+    }
+    const task=this.running.get(url)
+    if(task){
+      progress(task.loaded)
+      task.report=progress
+      await task.done
+      if(signal.aborted)return
+    }
+    const preview=this.previews.get(url)
+    const blob=this.blobs.get(url)
+    this.blobs.delete(url)
+    this.previews.delete(url)
+    if(preview){job.image=preview;return}
+    if(!blob)job.loaded=0
+    const attempt=this.failed.has(url)?job.attempt+1:job.attempt
+    await decode(job.image,blob??await fetchImage(job,signal,progress,attempt))
+  }
+}
+export const preload=new Preload()
+
+// Only required files participate in progress, retries and match readiness.
 export class Downloads {
   private status=document.getElementById('assetStatus')!
   private jobs=new Map<string,Job>()
@@ -84,6 +189,7 @@ export class Downloads {
   private last=0
   private received=0
   private speed=0
+  private showAt=0
   private finish?:()=>void
 
   private add(file:Picture,label:string,image?:HTMLImageElement){
@@ -98,16 +204,19 @@ export class Downloads {
     this.finish=done
     this.pump()
   }
-  fighters(lineup:Hero[],done?:()=>void){
+  fighters(lineup:Hero[],done:()=>void){
+    preload.stop(lineup)
+    this.showAt=performance.now()+180
     for(const {hero,sprites} of spriteGroups){
       if(lineup.includes(hero))for(const file of sprites)this.add(file,heroes[hero].name+'动作')
     }
-    if(done)this.finish=()=>{
+    this.finish=()=>{
       for(const {hero,sprites} of spriteGroups){
         if(!lineup.includes(hero)||prepared.has(hero))continue
         presentation[hero].prepare(Object.fromEntries(sprites.map(s=>[s.name,decoded.get(s.url)!])))
         prepared.add(hero)
       }
+      try{localStorage.setItem('shuttle.lineup',lineup.join(','))}catch{}
       done()
     }
     this.pump()
@@ -119,6 +228,7 @@ export class Downloads {
     this.status.replaceChildren()
   }
   private progress(){
+    if(performance.now()<this.showAt)return
     const files=[...this.jobs.values()]
     const total=files.reduce((n,j)=>n+j.bytes,0)
     const loaded=files.reduce((n,j)=>n+j.loaded,0)
@@ -167,7 +277,7 @@ export class Downloads {
       job.attempt++
       job.loaded=0
       try{
-        await download(job,signal,n=>{
+        await preload.download(job,signal,n=>{
           job.loaded+=n
           this.received+=n
         })
