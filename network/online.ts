@@ -1,19 +1,55 @@
 import { FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
+import {contactTicks,strikeFor} from '../core/impact.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
 
 // Network compensation is measured in wall time, independent of game speed.
 const WINDOW = Math.round((1/12)/REAL_STEP)
+const SNAPSHOT_INTERVAL = 4
 const PREDICTION_LIMIT = Math.round(.125/REAL_STEP)
 const REPLAY_LIMIT = Math.round(.15/REAL_STEP)
 type Command = {type:'input', game:number, round:number, seq:number, tick:number, input:Input}
-type Snapshot = {type:'state', game:number, tick:number, ack:number, state:Match}
+type Snapshot = {type:'state', game:number, tick:number, ack:number, state:OnlineState}
 export type Packet = Command | Snapshot
-type Frame = {tick:number, state:Match, local:Input, remote:Input, update?:Input}
+type Frame = {tick:number, state:OnlineState, local:Input, remote:Input, update?:Input}
 type Send = (packet:Packet, reliable:boolean)=>void
 
-function copy(m: Match) {
+// Network ticks keep running through contact. The frozen world and the
+// inputs waiting for release belong to the snapshot, including during rewind.
+type Freeze={left:number,inputs:[Input,Input]}
+class OnlineState extends Match {
+  freeze:Freeze|null=null
+
+  direction(side:Side){
+    return this.freeze?.inputs[side].dir??this.players[side].run
+  }
+  override step(inputs:Input[]){
+    const hold=this.freeze
+    if(hold){
+      inputs=[merge(hold.inputs[0],inputs[0]),merge(hold.inputs[1],inputs[1])]
+      if(hold.left>0){
+        this.events.length=0
+        this.freeze={left:hold.left-1,inputs:[inputs[0],inputs[1]]}
+        return
+      }
+      this.freeze=null
+    }
+    super.step(inputs)
+    for(const event of this.events){
+      const kind=strikeFor(event,this)
+      if(!kind)continue
+      const left=contactTicks(kind,this.players[this.last].hero==='engineer',this.ball.skill==='engineer')
+      if(left)this.freeze={left,inputs:[{dir:inputs[0].dir},{dir:inputs[1].dir}]}
+    }
+  }
+}
+
+function copy(m: OnlineState) {
   // Explicit fields also keep remote properties out of the Match prototype.
-  const next = new Match(m.server,undefined,m.stormSeed)
+  const next = new OnlineState(m.server,undefined,m.stormSeed)
+  if(m.freeze){
+    const {left,inputs}=m.freeze
+    next.freeze={left,inputs:[{...inputs[0]},{...inputs[1]}]}
+  }
   next.players = m.players.map(p=>({...p}))
   next.zones=m.zones.map(z=>({...z}))
   next.ball = {...m.ball,path:m.ball.path&&{...m.ball.path}}
@@ -29,8 +65,11 @@ function copy(m: Match) {
 }
 function round(m: Match) { return m.players[0].points + m.players[1].points }
 function ticks(value:number,max:number){return Number.isInteger(value)&&value>=0&&value<=max}
-function validState(m:Match) {
+function validState(m:OnlineState) {
   if(!m || !Array.isArray(m.players) || m.players.length!==2 || !m.ball) return false
+  if(m.freeze!==null&&(!m.freeze||m.phase!=='play'||m.pending||m.ball.ticks!==0||
+    !ticks(m.freeze.left,12)||!Array.isArray(m.freeze.inputs)||m.freeze.inputs.length!==2||
+    !m.freeze.inputs.every(validInput)))return false
   if(!ticks(m.stormSeed,0xffffffff))return false
   if(![0,1].includes(m.server)||![0,1].includes(m.last)||!['play','ready','point','over'].includes(m.phase))return false
   if(!['','出界','落地','下网'].includes(m.reason)||![m.best,m.rally].every(Number.isSafeInteger))return false
@@ -65,7 +104,7 @@ function merge(old:Input|undefined, input:Input):Input {
 // The host owns scoring. The guest predicts locally, then replays actions
 // newer than the last host acknowledgement on top of each fresh snapshot.
 export class OnlineMatch {
-  state:Match
+  state:OnlineState
   tick=0
   rtt=0
   readonly side:Side
@@ -79,12 +118,15 @@ export class OnlineMatch {
   private lastDir=0
   private latest?:Snapshot
   private lastSnapshot=-1
+  private deferredAt?:number
+  private aligned=false
+  private drift=0
 
   constructor(side:Side,game:number,send:Send,lineup?:Lineup,stormSeed?:number) {
     this.side=side
     this.game=game
     this.send=send
-    this.state=new Match(game%2 as Side,lineup,stormSeed)
+    this.state=new OnlineState(game%2 as Side,lineup,stormSeed)
     this.state.confirmAfter=WINDOW
   }
   receive(p:Packet) {
@@ -97,12 +139,19 @@ export class OnlineMatch {
     if(this.side===1 && p.type==='state' && p.tick>this.lastSnapshot &&
        Number.isSafeInteger(p.ack) && validState(p.state)) {
       this.lastSnapshot=p.tick
-      // A pre-ack snapshot can already be past the guest's cast. Replaying
-      // L + shot on that newer ball would produce a different trajectory.
-      // Keep predicting until the host rewinds, at most one rollback window.
-      const pendingCast=this.commands.some(cmd=>cmd.seq>p.ack&&cmd.input.ultimate&&
-        cmd.round===round(p.state)&&cmd.tick<p.tick&&p.tick-cmd.tick<=WINDOW)
-      if(!pendingCast)this.latest=p
+      // A pre-ack snapshot that has passed an input cannot replay it at its
+      // original tick. Re-hitting a later ball can change even the shot type.
+      // Wait at most one host rewind window. Never defer a score or a new round.
+      const pending=round(p.state)===round(this.state)&&this.commands.some(cmd=>
+        cmd.seq>p.ack&&cmd.round===round(p.state)&&cmd.tick<p.tick&&p.tick-cmd.tick<=WINDOW&&
+        (cmd.input.shot||cmd.input.jump||cmd.input.ultimate||cmd.input.dir!==(p.state.freeze?.inputs[1].dir??p.state.players[1].run)))
+      if(pending){
+        this.deferredAt??=p.tick
+        // Rapid direction changes must not starve authoritative updates.
+        if(p.tick-this.deferredAt<WINDOW)return
+      }
+      this.deferredAt=undefined
+      this.latest=p
     }
   }
   private host(local:Input) {
@@ -128,26 +177,45 @@ export class OnlineMatch {
     for(let i=from;i<this.history.length;i++) {
       const f=this.history[i]
       if(i>from)f.state=copy(this.state)
-      f.remote=f.update ?? {dir:this.state.players[1].run}
+      f.remote=f.update ?? {dir:this.state.direction(1)}
       this.state.step([f.local,f.remote])
     }
     this.tick++
-    const critical=rewind || this.state.events.length>0 || frame.state.phase!==this.state.phase
-    if(critical || this.tick%4===0){
+    const critical=rewind || frame.state.freeze?.left===1 || this.state.events.length>0 || frame.state.phase!==this.state.phase
+    if(critical || this.tick%SNAPSHOT_INTERVAL===0){
       this.send({type:'state',game:this.game,tick:this.tick,ack:this.ack,state:copy(this.state)},critical)
     }
+  }
+  private predictionTarget(tick:number){
+    const lead=Math.min(PREDICTION_LIMIT,Math.round(this.rtt/2000/REAL_STEP))
+    const target=tick+lead
+    const error=target-this.tick
+    // Packet arrival times oscillate around the actual host clock. Keep the
+    // local clock running between packets; only follow sustained drift.
+    if(!this.aligned||!lead||Math.abs(error)>WINDOW){
+      this.aligned=lead>0
+      this.drift=0
+      return target
+    }
+    this.drift+=(error-this.drift)/8
+    // Avoid inserting or skipping a step mid-smash for drift smaller than
+    // one regular (four tick) snapshot interval.
+    const threshold=this.state.phase==='play'&&this.state.ball.smash?SNAPSHOT_INTERVAL:1.5
+    const adjust=Math.abs(this.drift)>=threshold?Math.sign(this.drift):0
+    this.drift-=adjust
+    return Math.max(tick,Math.min(tick+PREDICTION_LIMIT,this.tick+adjust))
   }
   private predict(local:Input) {
     if(this.latest) {
       const s=this.latest
       this.latest=undefined
+      const target=this.predictionTarget(s.tick)
       this.state=copy(s.state)
       this.commands=this.commands.filter(c=>c.seq>s.ack && c.round===round(this.state))
       this.tick=s.tick
-      const target=s.tick+Math.min(PREDICTION_LIMIT,Math.round(this.rtt/2000/REAL_STEP))
       let i=0
       while(this.tick<target || i<this.commands.length && this.tick<s.tick+REPLAY_LIMIT) {
-        let input:Input={dir:this.state.players[1].run}
+        let input:Input={dir:this.state.direction(1)}
         while(i<this.commands.length && this.commands[i].tick<=this.tick)
           input=merge(input,this.commands[i++].input)
         this.predictStep(input)
@@ -165,7 +233,7 @@ export class OnlineMatch {
   }
   private predictStep(local:Input){
     // Only a host snapshot can commit the result on the guest.
-    if(!this.state.pending)this.state.step([{dir:this.state.players[0].run},local])
+    if(!this.state.pending)this.state.step([{dir:this.state.direction(0)},local])
     this.tick++
   }
   step(local:Input) {

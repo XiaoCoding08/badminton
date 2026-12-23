@@ -49,6 +49,7 @@ export class Room {
   private busy=false
   private revision=0
   private hiddenPeer=false
+  private medianRtt=0
 
   constructor(ui:UI){
     this.ui=ui
@@ -77,6 +78,7 @@ export class Room {
   }
   close(){
     this.revision++
+    this.medianRtt=0
     this.peer?.close()
     this.peer=undefined
     this.session=undefined
@@ -144,7 +146,8 @@ export class Room {
     const mean=samples.reduce((sum,x)=>sum+x,0)/n
     const p95=sorted[Math.ceil(n*.95)-1]
     if(this.draft)el('#pickMode').textContent=this.peer!.mode+' · '+ms(sorted[Math.floor(n/2)])+' · '+(this.host?'1P':'2P')
-    if(this.session)this.session.rtt=sorted[Math.floor(n/2)]
+    this.medianRtt=sorted[Math.floor(n/2)]
+    if(this.session)this.session.rtt=this.medianRtt
     el('#now').textContent=ms(now)
     el('#mean').textContent=ms(mean)
     el('#p95').textContent=ms(p95)
@@ -190,8 +193,8 @@ export class Room {
     const [one,two]=this.host?[local,remote]:[remote,local]
     const simulation=new OnlineMatch(this.host?0:1,game,(data,reliable)=>link.send(data,reliable),
       [one.hero,two.hero],link.stormSeed(game))
-    if(this.session)simulation.rtt=this.session.rtt
-    else {
+    simulation.rtt=this.medianRtt
+    if(!this.medianRtt){
       this.results=''
       stats.title='统计最近 60 次往返延迟'
       for(const id of ['#now','#mean','#p95'])el(id).textContent='—'

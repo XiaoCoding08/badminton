@@ -1,31 +1,19 @@
-import {FLOOR, STEP, type Event, type Match, type Side} from '../core/match.ts'
+import {FLOOR, STEP, type Side} from '../core/match.ts'
+import {contactTicks,heavy,type Strike} from '../core/impact.ts'
 import {box,line,oval,type Ctx} from './pixels.ts'
 
-export type Strike='serve'|'clear'|'drive'|'drop'|'slice'|'block'|'smash'|'perfect'|'weak'|'floor'|'net'
+export {strikeFor,ending,heavy,type Strike} from '../core/impact.ts'
 
-// Fixed steps, independent of rendering rate. Use the resolved shot, so
-// a blocked smash feels like a block and a missed swing never stops time.
-const stopTicks:Record<Strike,number>={
-  perfect:6,smash:4,drive:2,clear:2,drop:1,slice:1,block:1,weak:1,serve:1,floor:0,net:0
-}
+// Local play and animation previews can stop the scene clock directly.
+// Online play consumes the same ticks inside the replayable match instead.
 type StopOptions={machine?:boolean,palm?:boolean,overdrive?:boolean}
-
 export class HitStop {
   private left=0
   age=0
   start(kind:Strike,age=0,{machine,palm,overdrive}:StopOptions={}){
     this.age=age
-    // If a remote snapshot is already in flight, don't pin the shuttle
-    // in mid-air or apply an old contact a second time.
-    this.left=0
-    if(machine||age>=STEP/2||ending(kind))return
-    // Overdrive belongs to the outgoing ball, even on the last charge.
-    // A low powered smash is classified as weak but still uses a charge.
-    const extra=palm?(heavy(kind)?2:1)+(overdrive?4:0):0
-    this.left=(stopTicks[kind]+extra)*STEP
+    this.left=machine||age>=STEP/2?0:contactTicks(kind,palm,overdrive)*STEP
   }
-  // Return the part of the interval available for motion. Sparks and
-  // audio run from contact, while the simulation and both rigs wait.
   advance(dt:number){
     this.age+=dt
     const held=Math.min(this.left,dt)
@@ -34,19 +22,6 @@ export class HitStop {
   }
 }
 
-// Read the resolved return, never just the key. A buffered smash can still
-// become a weak lift, and a drop can turn into a last-second block.
-export function strikeFor(e:Event,m:Match):Strike|undefined{
-  const q=m.ball.quality
-  switch(e){
-    case 'serve':return 'serve'
-    case 'clear':return q==='weak'?'weak':q==='placed'?'drive':'clear'
-    case 'drop':return q==='perfect'?'block':q==='placed'?'slice':'drop'
-    case 'smash':return q==='perfect'?'perfect':q==='low'?'weak':'smash'
-    case 'point':
-    case 'win':return m.reason==='下网'?'net':'floor'
-  }
-}
 export type Impact={
   kind:Strike,side:Side,x:number,y:number,t:number,direction:number,powered:boolean,palm:boolean,overdrive?:boolean,recoil?:boolean
 }
@@ -59,9 +34,6 @@ const palette:Record<Strike,string>={
   block:'#42fff4',smash:'#ff9d24',perfect:'#ff5424',weak:'#d8c9ed',floor:'#ffcc49',net:'#e2e6ff'
 }
 export const impactColor=(hit:Impact)=>hit.overdrive||hit.recoil?'#ff952e':hit.powered?'#54f5ff':palette[hit.kind]
-export const ending=(kind:Strike)=>kind==='floor'||kind==='net'
-export const heavy=(kind:Strike)=>kind==='smash'||kind==='perfect'
-
 // Ellipse in the plane perpendicular to the outgoing shuttle.
 function ring(c:Ctx,x:number,y:number,angle:number,r:number,scale:number,color:string){
   const u=Math.cos(angle),v=Math.sin(angle)

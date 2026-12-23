@@ -12,6 +12,7 @@ import {drawFeeder} from './machine'
 import {beach} from '../maps/beach'
 import {arena} from '../maps/arena'
 import {views} from './perspective'
+import {flightTrail,RemoteMotion,renderBall} from './flight'
 import {drawIllusions} from '../characters/magician/effects'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
@@ -68,6 +69,7 @@ export class Court extends Phaser.Scene {
   playEffect:(name:Event,impact?:Impact,caster?:Hero)=>void=()=>{}
   private screen!: Phaser.Textures.CanvasTexture
   private steps=[new Footwork(),new Footwork()]
+  private remote=new RemoteMotion()
   private timeLeft=0
   private elapsed=0
   private trail:{x:number,y:number}[]=[]
@@ -109,6 +111,8 @@ export class Court extends Phaser.Scene {
     if(!this.online&&!practice&&this.fullRage)for(const p of this.match.players)p.rage=100
     this.clearKeys()
     this.steps=[new Footwork(),new Footwork()]
+    this.remote=new RemoteMotion()
+    this.timeLeft=0
     this.trail=[]
     this.hit=undefined
     this.stop=new HitStop()
@@ -126,8 +130,7 @@ export class Court extends Phaser.Scene {
     this.trail.length=0
     // Remote snapshots may already be several ticks into the new flight.
     // Reconstruct the contact using the same deceleration as the simulation.
-    const swing=m.players[m.last].swing
-    const age=this.online&&!ending(kind)&&swing>0?Math.max(0,.21-swing):0
+    const age=this.online&&!ending(kind)?b.ticks*STEP:0
     const x=b.x-b.vx*(b.drag?Math.expm1(b.drag*age)/b.drag:age)
     const launch=b.path&&!ending(kind)?smashSample(b.path,b.drag,b.duration,b.gravity,0):null
     const y=launch?.y??(b.y-b.vy*age+b.gravity*age*age/2)
@@ -152,15 +155,14 @@ export class Court extends Phaser.Scene {
     this.timeLeft+=Math.min(.06,dt/1000)
     while(this.timeLeft>=REAL_STEP){
       this.timeLeft-=REAL_STEP
-      // Consume wall time without running or clearing the next input.
-      // Hold prediction and AI too, outside the replayable physics step.
-      if(this.stop.advance(STEP)<STEP/2)continue
+      // Sparks follow real time even while the court is frozen.
+      if(this.stop.advance(STEP)<STEP/2&&!this.online)continue
       const phase=m.phase,rally=m.rally,quality=m.ball.quality
       const effects=m.players.map(status)
       if(this.partner)this.inputs[1]=this.partner.input(m)
       if(this.online)m=this.match=this.online.step(this.inputs[0])
       else m.step(this.inputs)
-      this.elapsed+=STEP
+      if(!this.online?.state.freeze||m.rally!==rally)this.elapsed+=STEP
       for(const input of this.inputs){input.jump=input.ultimate=false;input.shot=undefined}
       for(const e of m.events){
         if(e==='shock'&&!this.reducedMotion.matches)this.cameras.main.shake(126,.007)
@@ -182,13 +184,15 @@ export class Court extends Phaser.Scene {
         if(this.trail.length>16)this.trail.shift()
       } else this.trail.length=0
     }
-    const c=this.screen.context,b=m.ball,view=this.view
+    const c=this.screen.context,view=this.view
+    const b=this.online?renderBall(m,this.timeLeft/REAL_STEP):m.ball
     c.clearRect(0,0,480,252)
     stormScene(c,m,view,this.elapsed)
     if(this.castMask)cutIn(c,m,view,this.reducedMotion.matches)
     net(c)
     const hit=this.hit
-    const age=hit?this.elapsed-hit.t:Infinity
+    const frozen=!!this.online?.state.freeze
+    const age=hit?Math.max(0,this.elapsed-hit.t):Infinity
     const practice=this.practice
     if(practice){
       const lift=practice.profile.y-this.barrelY
@@ -200,7 +204,9 @@ export class Court extends Phaser.Scene {
       if(practice&&p.side===1)continue
       const step=this.steps[p.side]
       const finished=m.phase==='point'||m.phase==='over'
-      const visible=step.afterPoint(view.player(p),this.elapsed,finished)
+      const remote=this.online&&p.side!==this.online.side
+      const display=remote?this.remote.sample(p,dt/1000,frozen||m.phase!=='play'||(m.last===p.side&&m.ball.ticks<10)):p
+      const visible=step.afterPoint(view.player(display),this.elapsed,finished)
       const swing=!p.stun&&hit&&hit.side===p.side&&age<.21&&!ending(hit.kind)
         ?{kind:hit.kind,...this.contact,age,color:impactColor(hit)}:undefined
       const id=step.pose(visible,this.elapsed,swing,m)
@@ -215,10 +221,10 @@ export class Court extends Phaser.Scene {
     shockFeedback(c,m,view,this.elapsed,this.reducedMotion.matches)
     const split=m.phase==='play'&&!m.pending&&b.skill==='magician'
     if(split){
-      drawIllusions(c,m,view,hit)
+      drawIllusions(c,m,view,hit,b)
     }else if(m.phase==='play') {
       oval(c,Math.round(view.x(b.x)),FLOOR,5,1,'#135961a0')
-      if(hit)drawTrail(c,this.trail,hit)
+      if(hit)drawTrail(c,this.online&&!m.pending?flightTrail(b,b,view):this.trail,hit)
     }
     if(hit)drawImpact(c,hit,this.stop.age,this.reducedMotion.matches)
     const angle = m.phase==='ready' ? Math.PI/2-.52*view.direction(m.players[m.server].facing)

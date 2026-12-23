@@ -1,6 +1,6 @@
-import {smashSample} from '../../core/smash'
+import {flightTrail} from '../../client/flight'
 import {oval,type Ctx} from '../../client/pixels'
-import {FLOOR,STEP,type Match} from '../../core/match'
+import {FLOOR,type Match} from '../../core/match'
 import {drawTrail,type Impact} from '../../client/impact'
 import type {Perspective} from '../../client/perspective'
 import {shuttle} from '../../client/shuttle'
@@ -23,23 +23,13 @@ export function awaken(c:Ctx,t:number,color:string,pulse:number){
   }
 }
 
-export function drawIllusions(c:Ctx,m:Match,view:Perspective,hit?:Impact){
-  const b=m.ball
+export function drawIllusions(c:Ctx,m:Match,view:Perspective,hit?:Impact,b=m.ball){
   const fade=illusionOpacity(b)
   for(const ball of fade?[...illusions(b),b]:[b]){
     c.save()
     c.globalAlpha=ball===b?1:fade
     oval(c,Math.round(view.x(ball.x)),FLOOR,5,1,'#135961a0')
-    if(hit){
-      const path=[]
-      for(let i=Math.min(15,b.ticks);i>=0;i--){
-        const dt=i*STEP
-        path.push({x:view.x(ball.x-ball.vx*Math.expm1(ball.drag*dt)/ball.drag),
-          y:ball.path?smashSample(ball.path,ball.drag,b.duration,ball.gravity,(b.ticks-i)*STEP).y
-            :ball.y-ball.vy*dt+ball.gravity*dt*dt/2})
-      }
-      drawTrail(c,path,hit)
-    }
+    if(hit)drawTrail(c,flightTrail(ball,b,view),hit)
     shuttle(c,view.x(ball.x),ball.y,Math.atan2(ball.vy,view.direction(ball.vx)),m.players.some(p=>p.cutIn))
     c.restore()
   }
