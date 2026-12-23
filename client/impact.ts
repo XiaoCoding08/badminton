@@ -103,7 +103,7 @@ export function drawImpact(c:Ctx,hit:Impact,age:number,reduced:boolean){
   const u=Math.cos(direction),v=Math.sin(direction)
   // Against the shuttle trail the closed shock wave reads as a racket
   // head. Mechanical palm strikes keep the flash and open sparks only.
-  if(!hit.palm&&!hit.recoil&&(strong||block||kind==='drive')){
+  if(!hit.palm&&!hit.recoil&&((strong&&reduced)||block||kind==='drive')){
     const r=6+extent*.64*spread
     ring(c,x+u*r*.26,y+v*r*.26,direction,r,block?.93:.45,color)
     if(t<.55)ring(c,x,y,direction,r*.83,block?.9:.42,white)

@@ -60,12 +60,16 @@ async function test(){
     assert.ok(await page.evaluate(()=>stormArt.complete&&stormArt.naturalWidth>0))
     const result=await page.evaluate(()=>{
      const nonEmpty=c=>c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]>0
-     return {portrait:nonEmpty(document.querySelector('.fighter canvas')),thumb:nonEmpty(document.querySelector('#portraits canvas')),
-       rival:nonEmpty(document.querySelectorAll('.fighter canvas')[1])}
+     const poster=document.querySelector('.panorama img:not([hidden])')
+     const {width,height}=poster.getBoundingClientRect()
+     const frame=document.querySelector('#selection').getBoundingClientRect()
+     return {portrait:width>0&&Math.abs(width-frame.width)<1&&Math.abs(width/height-poster.naturalWidth/poster.naturalHeight)<.01,
+       thumb:nonEmpty(document.querySelector('#portraits canvas')),
+       rival:document.querySelector('.showdown').getClientRects().length>0}
     })
     console.log(mode,{requests,...result,errors})
     assert.equal(requests,mode==='manual'?5:['abort','corrupt'].includes(mode)?2:1)
-    assert.ok(result.portrait&&result.thumb&&result.rival&&!errors.length)
+    assert.ok(result.portrait&&result.thumb&&!result.rival&&!errors.length)
    }catch(e){bad++;console.error(e.message.slice(0,200))}
    await page.close()
   }

@@ -17,6 +17,7 @@ import {drawIllusions} from '../characters/magician/effects'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
 import type {Hero,Lineup} from '../characters/registry'
+import {drawLaunchRing,drawSonicBoom} from './sonicBoom'
 import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
 
 const status=(p:Match['players'][number])=>p.stun?'stun':p.knock?'knock':p.slow?'slow':''
@@ -193,6 +194,8 @@ export class Court extends Phaser.Scene {
     const hit=this.hit
     const frozen=!!this.online?.state.freeze
     const age=hit?Math.max(0,this.elapsed-hit.t):Infinity
+    if(hit)drawSonicBoom(c,hit,this.stop.age,age,this.reducedMotion.matches)
+    if(hit&&m.phase==='play'&&!m.pending)drawLaunchRing(c,hit,b.ticks*STEP,this.reducedMotion.matches)
     const practice=this.practice
     if(practice){
       const lift=practice.profile.y-this.barrelY

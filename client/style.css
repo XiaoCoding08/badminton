@@ -46,6 +46,8 @@ canvas{image-rendering:pixelated;display:block}
 h2{font-size:3cqw;margin:0;font-weight:900}
 p{font-weight:600;font-size:1.6cqw;margin:.6cqw 0 1.8cqw}
 .panel div{justify-content:center;gap:1.5cqw}
+.panel p:empty{display:none}
+.panel p:empty+div{margin-top:1.8cqw}
 .panel button{padding:.8cqw 1.55cqw;font-size:1.65cqw}
 #action{background:var(--gold);box-shadow:0 .3cqw var(--ink),inset 0 -.3cqw #eab039}
 #action:hover{background:#ffea83}
