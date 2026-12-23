@@ -7,6 +7,7 @@ import {arena} from '../maps/arena'
 import {box,oval,surface,type Ctx} from '../client/pixels'
 import {shuttle} from '../client/shuttle'
 import {drawPlayer} from '../client/players'
+import {drawLaunchRing,drawSonicBoom} from '../client/sonicBoom'
 import {drawImpact,drawTrail,HitStop,puff,type Impact} from '../client/impact'
 import {playStrike} from '../client/racketAudio'
 import {FLOOR,NET,TAPE,Match,SMASH_DECAY} from '../core/match'
@@ -39,7 +40,8 @@ let stop=new HitStop()
 let powered=false
 const canBoost=()=>mech&&(mode==='smash'||mode==='combo')
 const overdrive=()=>powered&&canBoost()
-let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let playing=!reduced.matches
 let audio:AudioContext|undefined,sound=false
 let selected=-1
 const strip=node('strip')
@@ -329,20 +331,8 @@ function stroke(id:number,age:number){
   return {hit,turnTime:age,landing:age>=air-ascent-.0001?Math.max(0,age-air+ascent):undefined}
 }
 const flight=()=>mode==='lift'?1.14:planted()?.96:.525/(overdrive()?1+OVERDRIVE.speedBonus/100:1)
-function rally(c:Ctx){
-  if(!hasShot())return
-  const age=time-contact(),x=shotX()
-  if(age<0){
-    const u=-age
-    if(u>.92)return
-    if(mode==='lift'){
-      shuttle(c,x+65*u+100*u*u,shotY()-196*u+146*u*u,Math.atan2(196-292*u,-65-200*u))
-      return
-    }
-    const slope=114-350*u
-    shuttle(c,x+144*u+68*u*u,shotY()-114*u+175*u*u,Math.atan2(slope,-144-136*u))
-    return
-  }
+function previewShot(){
+  const x=shotX()
   const ground=planted()
   const span=flight(),decay=ground?.52:SMASH_DECAY.perfect
   const lift=mode==='lift'?460:ground?255:SMASH_LIFT.perfect
@@ -356,13 +346,31 @@ function rally(c:Ctx){
   const start=outgoing(.001)
   const hit:Impact={kind:ground?'clear':'perfect',x,y:shotY(),direction:ground?-.6:Math.atan2(start.y-shotY(),start.x-x),
     powered:overdrive(),overdrive:overdrive(),palm:mech,t:0,side:0}
+  return {hit,outgoing}
+}
+function rally(c:Ctx,shot?:ReturnType<typeof previewShot>){
+  if(!hasShot())return
+  const age=time-contact(),x=shotX()
+  if(age<0){
+    const u=-age
+    if(u>.92)return
+    if(mode==='lift'){
+      shuttle(c,x+65*u+100*u*u,shotY()-196*u+146*u*u,Math.atan2(196-292*u,-65-200*u))
+      return
+    }
+    const slope=114-350*u
+    shuttle(c,x+144*u+68*u*u,shotY()-114*u+175*u*u,Math.atan2(slope,-144-136*u))
+    return
+  }
+  if(!shot)return
+  const {hit,outgoing}=shot
   const q=outgoing(age)
   if(age<=flight()){
     const path=[]
     for(let i=15;i>=0;i--)if(age>=i/150)path.push(outgoing(age-i/150))
     drawTrail(c,path,hit)
     const prev=outgoing(age-.01)
-    if(playing)drawImpact(c,hit,stop.age,!(mech&&!ground))
+    if(playing)drawImpact(c,hit,stop.age,reduced.matches||planted())
     const angle=age<.01?Math.atan2(114,-144):Math.atan2(q.y-prev.y,q.x-prev.x)
     shuttle(c,q.x,q.y,angle)
   }else if(age<flight()+.35){
@@ -377,14 +385,19 @@ function render(c:Ctx){
   // Render in match coordinates with a higher-resolution sprite layer.
   const zoom=wide?3:!hasShot()||planted()?6.8:4.55
   c.scale(zoom,zoom)
-  if(wide)c.translate(0,-22)
+  if(wide)c.translate(0,planted()||!hasShot()?-22:-6)
   else{
     const center=mode==='run'?144:mode==='smash'?169:160
     c.translate(720/zoom-center,642/zoom-FLOOR-12)
   }
   paintCourt(c)
+  const shot=hasShot()&&time>=contact()?previewShot():undefined
+  if(shot&&playing){
+    drawSonicBoom(c,shot.hit,stop.age,time-contact(),reduced.matches)
+    drawLaunchRing(c,shot.hit,time-contact(),reduced.matches)
+  }
   player(c,pose)
-  rally(c)
+  rally(c,shot)
   c.restore()
 }
 let dirty=true

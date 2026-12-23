@@ -78,11 +78,6 @@
       <div><strong></strong><span></span><i></i></div>
     </div>
     <div id="latency" hidden></div>
-    <div hidden>
-        <img id="engineerArt" alt="" draggable="false" hidden>
-        <img id="stormArt" alt="" draggable="false" hidden>
-        <img id="magicianArt" alt="" draggable="false">
-    </div>
     <section id="titleScreen" aria-label="羽球对决 主菜单">
       <img id="poster" src="/assets/shuttle-duel.webp" alt="羽球对决" draggable="false" fetchpriority="high">
       <div id="loading" role="status">正在加载封面…</div>
@@ -113,6 +108,21 @@
       <button id="venue" title="切换球场 (← / →)"><span aria-live="polite">奥运赛场</span></button>
     </section>
     <section id="selection" aria-label="角色选择" hidden>
+      <div class="panorama">
+        <img id="stormArt" alt="" draggable="false" hidden>
+        <img id="magicianArt" alt="" draggable="false" hidden>
+        <img id="engineerArt" alt="" draggable="false" hidden>
+      </div>
+      <div class="skillBar">
+        <div class="heroName"><i></i><strong></strong></div>
+        <div class="skillTitle"><strong></strong><small></small></div>
+        <p id="skillText"></p>
+        <div class="skillControls">
+          <span id="manualSkill">满怒按 <kbd id="ultimateKey"></kbd> 释放</span>
+          <span id="cpuSkill" hidden>电脑自动释放</span>
+          <label id="fullOption"><input type="checkbox" id="fullRage">满怒开局</label>
+        </div>
+      </div>
       <div class="showdown" aria-hidden="true">
         <div class="fighter"><canvas></canvas></div>
         <div class="fighter"><canvas></canvas></div>
@@ -129,9 +139,10 @@
         </svg>
       </div>
       <div id="assetStatus" role="status" hidden></div>
+      <div class="revealTrack" aria-hidden="true"><i></i></div>
       <div class="draftBar">
         <button id="pickBack">‹　返回</button>
-        <h2>角色选择</h2>
+        <h2 aria-live="polite">角色选择</h2>
         <strong id="pickMode"></strong>
       </div>
       <div class="fighterName"><i></i><strong></strong></div>
@@ -147,16 +158,6 @@
           <span id="leftKeys"></span>
         </div>
         <div id="portraits" role="group" aria-label="选择角色"></div>
-        <div class="station">
-          <div id="pickRight" aria-live="polite"></div>
-          <button id="fightRight"></button>
-          <span id="rightKeys"></span>
-        </div>
-      </div>
-      <div class="skillBar">
-        <strong>万雷天牢</strong>
-        <p>满怒按 <b>L</b><span id="secondKey">（2P 按 <b>I</b>）</span> 立即释放，<span id="skillText"></span></p>
-        <label id="fullOption"><input type="checkbox" id="fullRage">满怒开局</label>
       </div>
       <div id="feedTips"><strong>连续喂球</strong>看准黄色落点，移动到球后方挥拍。回球过网并落在对场内算成功。</div>
     </section>

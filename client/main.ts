@@ -5,9 +5,9 @@ import Phaser from 'phaser'
 import './style.css'
 import './selection.css'
 import {Court,DETAIL} from './game'
-import {rallyBoost,WIN_SCORE,OVERDRIVE} from '../core/match'
+import {rallyBoost,OVERDRIVE} from '../core/match'
 import {type Level} from '../core/partner'
-import {heroes} from '../characters/registry'
+import {heroes,type Hero} from '../characters/registry'
 import {Selection,type Mode} from './selection'
 import {feeds,speeds,type Settings} from '../core/practice'
 import {machinePreview} from './machine'
@@ -179,8 +179,11 @@ let downloads:Downloads|undefined
 function matchAssets(){
   return downloads??=new Downloads()
 }
+function prepareMatch(lineup:Hero[],ready:()=>void){
+  matchAssets().fighters(lineup,()=>selection.afterReveal(ready))
+}
 const selection=new Selection(([one,two],full)=>{
-  matchAssets().fighters(mode==='practice'?[one.hero]:[one.hero,two.hero],()=>{
+  prepareMatch(mode==='practice'?[one.hero]:[one.hero,two.hero],()=>{
     court.fullRage=full
     court.lineup=[one.hero,two.hero]
     endSelection()
@@ -223,7 +226,7 @@ function endSelection(){
 }
 const room=new Room({
   select:beginSelection,
-  prepare:(lineup,ready)=>matchAssets().fighters(lineup,()=>{
+  prepare:(lineup,ready)=>prepareMatch(lineup,()=>{
     const status=el('#assetStatus')
     status.textContent='已就绪，等待好友加载…'
     status.hidden=false
@@ -357,28 +360,13 @@ function modal(kind:string){
   if(!kind||kind==='room')return
   const m=court.match
   el('#shade h2').textContent=over?playerName(m.server)+' 获胜！':
-    change?(target==='home'?'返回主菜单？':court.online?'离开房间？':'切换到'+el('#'+target).textContent+'？'):reset?'重新开始？':'比赛暂停'
+    change?(target==='home'?'返回主菜单？':court.online?'离开房间？':'切换到'+el('#'+target).textContent+'？'):reset?'重新开始？':away?'比赛暂停':'暂停'
   el('#shade p').textContent=over?court.orderedPlayers.map(p=>p.points).join('  :  ')+'　最长回合 '+m.best+' 拍':
     away?'双方回到游戏页面后自动继续':change&&court.online?'离开后需要重新开房':
-    reset||change?'本局比分将清零':mode==='duo'?'先得 '+WIN_SCORE+' 分获胜\n1P 按 W 起跳，J 扣杀，K 吊球\n2P 按 ↑ 起跳，O 扣杀，P 吊球':
-    '先得 '+WIN_SCORE+' 分获胜\n按 W 起跳，高点按 J 扣杀或按 K 吊球'
-  if(mode==='practice'){
-    if(kind==='pause')el('#shade h2').textContent='练习暂停'
-    el('#shade p').textContent=reset||change?'本次练习统计将清零':
-      'A / D 移动　W 起跳　J 高远球或扣杀　K 吊球或挡网\n黄圈标记来球落点，回球落进对场算成功。\n球路和速度可随时调整，从下一球生效。'
-  }else if(kind==='pause'){
-    const tips=[...new Set(m.players.map(p=>heroes[p.hero??'storm'].tip))]
-    el('#shade p').textContent+='\n怒气满 100 按 L 开大'+(mode==='duo'?'，2P 按 I':'')+'。\n'+tips.join('\n')+
-      '\n回球 +6，完美扣杀再 +4，精准挡网再 +6。\n得分 +8，失分 +15。'
-  }
-  if(kind==='pause'&&mode!=='practice')el('#shade p').textContent+='\n在身前抢高点，地面高远球压底线，吊球贴网。\n起跳到最高点时，在身前击球可打出完美扣杀。\n迎球挡网能反击，勉强救球只能挑到中场。\n每 4 拍球速提高 2%，最高提高 8%。'
+    reset||change?(mode==='practice'?'本次练习统计将清零':'本局比分将清零'):''
   el('#cancel').hidden=!(reset||change||over)
-  el('#cancel').textContent=over?(court.online?'离开房间':'重新选人'):'继续比赛'
-  el('#action').textContent=over?'再来一局':change?(target==='home'?'返回主菜单':court.online?'离开房间':'切换模式'):reset?'重新开始':away?'离开房间':'继续比赛'
-  if(mode==='practice'){
-    el('#cancel').textContent='继续练习'
-    if(kind==='pause')el('#action').textContent='继续练习'
-  }
+  el('#cancel').textContent=over?(court.online?'离开房间':'重新选人'):mode==='practice'?'继续练习':'继续比赛'
+  el('#action').textContent=over?'再来一局':change?(target==='home'?'返回主菜单':court.online?'离开房间':'切换模式'):reset?'重新开始':away?'离开房间':'继续'
 }
 function action(){
   if(dialog==='switch')return switchMode(target)

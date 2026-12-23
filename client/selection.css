@@ -1,15 +1,16 @@
 #selection{
   position:absolute;inset:0;container-type:size;isolation:isolate;overflow:hidden;color:white;
   background:radial-gradient(#819bff24 .13cqh,transparent .17cqh) 0 0/.76cqh .76cqh,
-    linear-gradient(115deg,#0b2e6c,#070d26 43%,#100c24 58%,#471933);
+    linear-gradient(115deg,#0b2e6c,#070d26 62%,color-mix(in srgb,var(--hero) 17%,#060b20));
 }
 #selection button{border:0;border-radius:0;box-shadow:none;color:inherit;font-weight:900}
 #selection button:focus-visible{outline:.4cqh solid white;outline-offset:.45cqh}
 .showdown{position:absolute;inset:0 0 42%;overflow:hidden;background:#080f24}
 .fighter{position:absolute;inset:0 46% 0 0}
-.fighter:nth-child(2){inset:0 0 0 46%;transform:scaleX(-1);clip-path:polygon(0 0,87% 0,93% 45%,91% 43%,100% 100%,0 100%)}
+.fighter:nth-child(2){inset:0 0 0 46%;transform:scaleX(-1);clip-path:polygon(0 0,86% 0,92% 45%,90% 43%,100% 100%,0 100%)}
 .fighter canvas{width:100%;height:auto;position:absolute;top:0;image-rendering:auto}
-.fighter.undecided canvas{filter:grayscale(1) brightness(.32)}
+.fighter.undecided canvas,.undecided .panorama img{filter:grayscale(1) brightness(.32)}
+#selection.undecided :is(.skillTitle,.skillControls span){display:none}
 .showdown::after{content:'';position:absolute;inset:0;background:linear-gradient(#020619bc,transparent 25%,transparent 61%,#03071cde 100%);pointer-events:none}
 .duelSlash,.versus{position:absolute;z-index:1;left:50%;translate:-50% 0}
 .duelSlash{height:100%;width:19cqh}
@@ -30,8 +31,8 @@
 #selection [data-team="1"]{--team:#1355ec;--accent:#54eaff}
 #selection [data-team="2"]{--team:#dc163d;--accent:#ff8550}
 .fighterName strong{font-size:6.9cqh;line-height:1;letter-spacing:.04em;-webkit-text-stroke:.038em;text-shadow:.4cqh .55cqh var(--team),0 .77cqh .3cqh #07091d}
-.fighterName i{font:1000 4.9cqh/1.13 Arial,sans-serif;letter-spacing:-.06em;padding:.25cqh 1.7cqh;background:var(--team);box-shadow:0 .47cqh var(--accent);-webkit-text-stroke:.05em}
-.pickDeck{position:absolute;inset:58% 0 15%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-top:.62cqh solid #fbdb52;box-shadow:0 -.6cqh #05081b}
+.fighterName i,.heroName i{font:1000 4.9cqh/1.13 Arial,sans-serif;letter-spacing:-.06em;padding:.25cqh 1.7cqh;background:var(--team);box-shadow:0 .47cqh var(--accent);-webkit-text-stroke:.05em}
+.pickDeck{position:absolute;inset:58% 0 15%;display:flex;align-items:center;border-top:.62cqh solid #fbdb52;box-shadow:0 -.6cqh #05081b}
 #portraits{display:flex;gap:3.5cqh;transform:skew(-7deg)}
 #selection #portraits button{position:relative;width:28cqh;height:18.5cqh;background:#0c173e;box-shadow:0 0 0 .37cqh #839ec1,0 .85cqh #05091b;transition:translate .12s}
 #selection #portraits button[aria-pressed=true]{box-shadow:0 0 0 .62cqh #ffde34,0 1.15cqh #040719}
@@ -40,29 +41,104 @@
 #portraits canvas{width:100%;height:80%;display:block;image-rendering:auto}
 #portraits b{display:block;font-size:2.65cqh;letter-spacing:.16em;line-height:4.2cqh}
 #portraits i:not(:empty){position:absolute;top:-1.1cqh;left:-.64cqh;background:var(--team);padding:.25cqh 1.2cqh;font:1000 2.9cqh Arial,sans-serif;-webkit-text-stroke:.035em;box-shadow:0 .4cqh var(--accent)}
-#portraits i+i:not(:empty){left:auto;right:-.64cqh}
 .station{text-align:center;font-weight:800;font-size:2.65cqh;letter-spacing:.08em}
 .station span{display:block;font-size:2.12cqh;letter-spacing:.015em;color:#dae9ff}
 #selection .station button{transform:skew(-9deg);width:32cqh;font-size:3.7cqh;letter-spacing:.08em;line-height:7.75cqh;margin:1.6cqh 0 2.3cqh;color:#060e26;background:#ffdf28;box-shadow:inset 0 -.6cqh #f59927,.55cqh .65cqh #04091c;-webkit-text-stroke:.038em}
 #selection .station button:hover:enabled{background:#fff575}
 #selection .station button:disabled{color:#dadff1;background:#252641;box-shadow:inset 0 0 0 .3cqh #898bae;opacity:1;cursor:default}
 #selection .station.locked button{background:#073c4e;color:#84ffdc;box-shadow:inset 0 0 0 .33cqh #55e3c1}
-.skillBar{position:absolute;inset:85% 0 0;display:flex;justify-content:center;align-items:center;gap:4cqh;background:#040a1eea;border-top:.26cqh solid #425384}
-.skillBar strong{font-size:3.42cqh;color:#ffdc42;transform:skew(-10deg);letter-spacing:.09em;display:flex;align-items:center;gap:1cqh}
-.skillBar strong::before{content:'';display:block;width:3.5cqh;height:5.8cqh;background:#ffdf2c;clip-path:polygon(44% 0,100% 0,61% 42%,97% 42%,8% 100%,38% 55%,0 55%)}
-.skillBar p{font-size:2.36cqh;line-height:1.6;color:#d7e2ff;margin:0}
-.skillBar b{color:#ffde32}
-#fullOption{cursor:pointer;display:flex;align-items:center;gap:1.2cqh;font-weight:700;font-size:2.6cqh}
-#fullRage{width:2.85cqh;height:2.85cqh;margin:0;accent-color:#ffda28;cursor:pointer}
+/* The illustrations face left. Keep the art full-width and shade only behind the type. */
+#selection[data-phase=pick] :is(.showdown,.fighterName),
+#selection:not([data-phase=pick]) :is(.panorama,.skillBar),
+#selection[data-phase=vs] .pickDeck{display:none}
+[data-phase=pick] .draftBar h2{display:none}
+.panorama{position:absolute;inset:0;background:#03091c;isolation:isolate}
+.panorama img{display:block;width:100%;height:auto}
+.panorama::before,.panorama::after{content:'';position:absolute;inset:0;pointer-events:none}
+.panorama::before{
+  z-index:1;
+  background:linear-gradient(0deg,#03091c 5%,#03091cb3 15%,transparent 35%),
+    linear-gradient(103deg,#04091cf7 0%,#060b21df 26%,#060b218c 36%,transparent 51%)
+}
+.panorama::after{
+  z-index:1;background:radial-gradient(var(--hero) .12cqh,transparent .16cqh) 0 0/.94cqh .94cqh;
+  mask-image:linear-gradient(115deg,#0004,transparent 36%)
+}
+.skillBar{position:absolute;z-index:1;inset:14% 65% 27% 4.5%;display:flex;flex-direction:column;text-shadow:0 .25cqh .6cqh #040919}
+.heroName{display:flex;align-items:center;gap:2cqh;transform:skew(-10deg);margin:0 0 4cqh;isolation:isolate}
+.heroName::before{
+  content:'';position:absolute;z-index:-1;inset:45% -5% -7% -15%;background:linear-gradient(90deg,var(--team),var(--team) 65%,var(--hero));
+  clip-path:polygon(0 27%,82% 6%,67% 17%,100% 0,88% 28%,95% 27%,78% 51%,93% 47%,65% 68%,86% 67%,35% 85%,58% 84%,0 100%)
+}
+.heroName strong{font-size:8.65cqh;white-space:nowrap;line-height:1.2;letter-spacing:.04em;-webkit-text-stroke:.04em;text-shadow:.45cqh .65cqh #050b24}
+.heroName i{font-size:3.9cqh}
+.skillTitle{
+  display:flex;align-items:center;gap:1.8cqh;transform:skew(-9deg);padding:.8cqh 0;
+  border-bottom:.33cqh solid;border-image:linear-gradient(90deg,var(--hero),transparent) 1
+}
+.skillTitle strong{font-size:4.4cqh;color:var(--hero);letter-spacing:.05em;display:flex;align-items:center;gap:1cqh}
+.skillTitle strong::before{content:'';width:3.5cqh;height:5.8cqh;background:currentColor;clip-path:polygon(44% 0,100% 0,61% 42%,97% 42%,8% 100%,38% 55%,0 55%)}
+.skillTitle small{font:900 2.12cqh Arial,sans-serif;letter-spacing:.1em;color:var(--hero)}
+#skillText{font-size:2.96cqh;line-height:1.7;color:#edf4ff;margin:2.5cqh 0 0;text-wrap:balance}
+#skillText span{display:block}
+#skillText span+span{margin-top:1.25cqh}
+#skillText b{color:var(--hero);white-space:nowrap}
+.skillControls{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:2.1cqh;border-top:.21cqh solid #bacaff5c;font-size:2.6cqh;font-weight:800}
+#ultimateKey{height:4.6cqh;min-width:4.6cqh;font-size:3.1cqh;background:var(--hero);box-shadow:0 .35cqh #03081a}
+#fullOption{cursor:pointer;display:flex;align-items:center;gap:1.2cqh}
+#fullRage{width:3.1cqh;height:3.1cqh;margin:0;accent-color:#ffda28;cursor:pointer}
+[data-phase=pick] .pickDeck{inset:75% 0 0;border:none;box-shadow:none;z-index:1}
+[data-phase=pick] #portraits{margin-left:auto;margin-right:4.4%;gap:2.75cqh}
+#selection[data-phase=pick] #portraits button{width:30cqh;height:16.9cqh;background:#070c23d9}
+[data-phase=pick] #portraits canvas{height:74%;object-fit:cover}
+[data-phase=pick] #portraits b{font-size:2.55cqh;line-height:4.4cqh}
+[data-phase=pick] .station{position:absolute;left:4.5%;right:65%;font-size:2.45cqh}
+#selection[data-phase=pick] #fight{width:98%;font-size:4.7cqh;line-height:9.3cqh;margin:1.1cqh 0 1.8cqh}
+[data-phase=pick] .station span{font-size:2.42cqh}
+[data-phase=pick] .station.locked #pickLeft{font-size:3.1cqh;color:#98ffeb}
+
+/* Reveal the face-off only when the lineup is final. */
+[data-phase=vs] .showdown{inset:0}
+[data-phase=vs] .fighter canvas{height:100%;object-fit:cover}
+[data-phase=vs] .duelSlash{width:23cqh}
+[data-phase=vs] .versus{width:36cqh;top:37%}
+[data-phase=vs] .fighterName{
+  top:73%;left:0;padding:1.8cqh 4.8cqh 2.3cqh 7.2cqh;margin-left:-2cqh;
+  background:linear-gradient(105deg,#05091efc 59%,var(--team));border-bottom:.66cqh solid var(--accent);
+  box-shadow:.8cqh .9cqh #03061e;z-index:1
+}
+[data-phase=vs] .fighterName.rival{left:auto;right:0;margin:0 -2cqh 0 0;padding-inline:4.8cqh 7.2cqh;background:linear-gradient(-105deg,#05091efc 59%,var(--team))}
+[data-phase=vs] .fighterName strong{font-size:8.25cqh}
+[data-phase=vs] #assetStatus{top:auto;bottom:1%}
+/* The intro has its own timer. Real download and retry feedback takes priority. */
+.revealTrack{display:none}
+[data-phase=vs] #assetStatus[hidden]+.revealTrack{
+  display:block;position:absolute;z-index:1;bottom:4.8%;left:13%;right:13%;height:1.6cqh;
+  transform:skew(-26deg);background:#192442;box-shadow:0 0 0 .3cqh #8895b5,0 0 0 .8cqh #03081c
+}
+.revealTrack i{
+  display:block;height:100%;transform:scaleX(0);transform-origin:left;
+  background:linear-gradient(#fffbb9 14%,#ffe344 18%,#ffad19 100%);box-shadow:0 0 1.4cqh #ffb61f70
+}
+.revealTrack::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(2.5% - .32cqh),#050a22 calc(2.5% - .32cqh) 2.5%)
+}
 @media(prefers-reduced-motion:no-preference){
-  .versus{animation:versus-in .28s ease-out}
+  .panorama img{animation:poster-in .2s ease-out}
+  [data-phase=vs] .fighter{animation:face-in .28s ease-out}
+  [data-phase=vs] .fighter:nth-child(2){--from:19%}
+  [data-phase=vs] .versus{animation:versus-in .26s .2s ease-out backwards}
+  [data-phase=vs] .fighterName{animation:poster-in .22s .25s ease-out backwards}
+  @keyframes face-in{from{translate:var(--from,-19%) 0;opacity:.3}}
+  @keyframes poster-in{from{opacity:.25;translate:0 1cqh}}
   .station.locked button{animation:lock-in .22s ease-out}
   @keyframes versus-in{from{opacity:0;scale:1.6}to{opacity:1;scale:1}}
   @keyframes lock-in{from{scale:1.12;filter:brightness(2)}to{scale:1;filter:brightness(1)}}
 }
 
-#selection[data-hero=magician] .skillBar strong::before{content:'♠';clip-path:none;background:none;font:4.6cqh/5.8cqh Georgia;color:#ffdc42}
-#selection[data-hero=engineer] .skillBar strong::before{content:'⚙';clip-path:none;background:none;font:4.1cqh/5.8cqh sans-serif}
+#selection[data-hero=magician] .skillTitle strong::before{content:'♠';clip-path:none;background:none;font:4.6cqh/5.8cqh Georgia}
+#selection[data-hero=engineer] .skillTitle strong::before{content:'⚙';clip-path:none;background:none;font:4.1cqh/5.8cqh sans-serif}
 
 #assetStatus{
   position:absolute;z-index:3;top:25%;left:50%;translate:-50% 0;white-space:nowrap;

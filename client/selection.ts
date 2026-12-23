@@ -5,16 +5,25 @@ import {surface} from './pixels'
 const el=(q:string)=>document.querySelector<HTMLElement>(q)!
 const screen=el('#selection')
 const full=el('#fullRage') as HTMLInputElement
-const buttons=[el('#fight'),el('#fightRight')] as HTMLButtonElement[]
+const fight=el('#fight') as HTMLButtonElement
 const names=screen.querySelectorAll<HTMLElement>('.fighterName')
 const portraits=screen.querySelectorAll<HTMLCanvasElement>('.fighter canvas')
 const faces:Partial<Record<Hero,HTMLCanvasElement>>={}
 const sides=[0,1] as const
+const revealMs=3500
 export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
+function skillDetails(description:string){
+  return description.split('<br>').map(line=>
+    '<span>'+line.replace(/\d+(?:\.\d+)? *(?:秒|次|%)/g,'<b>$&</b>')+'</span>'
+  ).join('')
+}
 
 export class Selection {
   private portraitsReady=false
+  private revealUntil=0
+  private revealTimer?:number
+  private revealAnimation?:Animation
   private mode:Mode='solo'
   private side:Side=0
   // Index 0 is always the local player's screen position, even for the guest.
@@ -26,12 +35,12 @@ export class Selection {
   constructor(private done:(picks:[Choice,Choice],full:boolean)=>void,
     private preview:(choice:Choice|null)=>void,private lock:(choice:Choice)=>void,
     private warm:(lineup:Hero[])=>void,back:()=>void,private sound:()=>void){
-    el('#pickBack').onclick=back
-    sides.forEach(i=>buttons[i].onclick=()=>this.confirm(i))
+    el('#pickBack').onclick=()=>this.pickingCpu?this.reselectPlayer():back()
+    fight.onclick=()=>this.confirm(this.active)
     for(const choice of choices){
       const hero=choice.hero
       const tile=document.createElement('button')
-      tile.innerHTML='<canvas width="420" height="216"></canvas><b>'+heroes[hero].name+'</b><i></i><i></i>'
+      tile.innerHTML='<canvas width="420" height="216"></canvas><b>'+heroes[hero].name+'</b><i></i>'
       tile.setAttribute('aria-label',heroes[hero].name)
       tile.onclick=()=>this.choose(this.active,choice)
       el('#portraits').append(tile)
@@ -60,24 +69,53 @@ export class Selection {
     this.portraitsReady=true
     if(this.visible)this.render()
   }
-  private get active():Side{return this.mode==='duo'&&this.locked[0]?1:0}
+  private get active():Side{return (this.mode==='duo'||this.mode==='solo')&&this.locked[0]?1:0}
+  private get pickingCpu(){return this.mode==='solo'&&this.locked[0]&&!this.locked[1]}
+  private reselectPlayer(){
+    this.locked[0]=false
+    this.render()
+  }
   show(mode:Mode,side:Side=0){
     this.mode=mode
     this.side=side
     const net=mode==='online'
     this.choices=[choices[side],choices[1-side]]
-    this.locked=[false,mode==='solo'||mode==='practice']
+    this.locked=[false,mode==='practice']
     screen.hidden=false
     screen.dataset.mode=mode
     el('#pickMode').classList.toggle('connected',net)
     el('#pickMode').textContent=net?'已连接 · '+(side+1)+'P':mode==='practice'?'发球机练习':mode==='solo'?'人机陪练':'本地双人'
     el('.draftBar h2').textContent=mode==='practice'?'练习设置':'角色选择'
     el('#pickBack').textContent=net?'‹　离开房间':'‹　返回'
-    el('#secondKey').hidden=mode!=='duo'
+    screen.dataset.phase=mode==='practice'?'practice':'pick'
     el('#fullOption').hidden=net
     this.render()
   }
-  hide(){screen.hidden=true}
+  hide(){
+    clearTimeout(this.revealTimer)
+    this.revealAnimation?.cancel()
+    this.revealUntil=0
+    screen.hidden=true
+  }
+  private reveal(){
+    for(const i of sides)this.portrait(i)
+    screen.dataset.phase='vs'
+    el('.draftBar h2').textContent='对阵揭晓'
+    if(this.mode==='solo')el('#pickBack').textContent='‹　返回'
+    this.revealUntil=performance.now()+revealMs
+    // Jitter each step within its own interval so the bar never moves backwards.
+    const frames=Array.from({length:9},(_,i)=>{
+      const fraction=(i===0||i===8?i:i+Math.random()-.5)/8
+      return {transform:'scaleX('+fraction+')',easing:'ease-out'}
+    })
+    this.revealAnimation=el('.revealTrack i').animate(frames,{duration:revealMs-150,fill:'forwards'})
+  }
+  // Load on the VS screen. A slow download already covers the reveal time.
+  afterReveal(ready:()=>void){
+    const remaining=this.revealUntil-performance.now()
+    if(remaining>0)this.revealTimer=window.setTimeout(ready,remaining)
+    else ready()
+  }
   remote(choice:Choice|null,locked:boolean){
     if(this.mode!=='online'||this.locked[1])return
     this.choices[1]=choice
@@ -85,15 +123,14 @@ export class Selection {
     this.render()
   }
   private choose(i:Side,choice:Choice|null){
-    if(this.locked[i]||(i===1&&this.mode!=='duo'))return
+    if(i!==this.active||this.locked[i])return
     if(this.choices[i]?.hero===choice?.hero)return
     this.choices[i]=choice
-    if(this.mode==='solo'&&choice)this.choices[1]=choices[(indexOf(choice)+1)%choices.length]
     this.render()
     if(this.mode==='online')this.preview(choice)
   }
   private confirm(i:Side){
-    if(this.locked[i]||(i===1&&this.mode!=='duo'))return
+    if(i!==this.active||this.locked[i])return
     const choice=this.choices[i]
     if(!choice)return this.choose(i,choices[this.side===i?0:1])
     this.sound()
@@ -103,68 +140,90 @@ export class Selection {
     const [left,right]=this.choices
     if(left&&right&&this.locked.every(Boolean))this.done([left,right],this.mode!=='practice'&&full.checked)
   }
+  private portrait(i:Side){
+    const number=i===this.side?1:2
+    const choice=this.choices[i]
+    const hero=choice?.hero??choices[number-1].hero
+    const canvas=portraits[i],face=faces[hero]
+    if(face&&canvas.dataset.hero!==hero){
+      canvas.width=face.width
+      canvas.height=face.height
+      canvas.getContext('2d')!.drawImage(face,0,0)
+      canvas.dataset.hero=hero
+    }
+    canvas.parentElement!.classList.toggle('undecided',!choice)
+    const name=names[i]
+    name.dataset.team=String(number)
+    name.querySelector('i')!.textContent=i&&this.mode==='solo'?'CPU':number+'P'
+    name.querySelector('strong')!.textContent=choice?heroes[hero].name:'待选择'
+  }
   private render(){
-    if(this.portraitsReady&&!this.locked.every(Boolean)){
-      const picks=this.mode==='practice'?this.choices.slice(0,1):this.choices
+    const practice=this.mode==='practice'
+    const both=this.locked.every(Boolean)
+    if(both&&!practice)return this.reveal()
+    if(this.portraitsReady&&!both){
+      const picks=practice?this.choices.slice(0,1):this.choices
       this.warm(picks.flatMap(choice=>choice?[choice.hero]:[]))
     }
-    const duo=this.mode==='duo'
-    for(const i of sides){
-      if(i&&this.mode==='practice')continue
-      const choice=this.choices[i],locked=this.locked[i],mine=!i||duo
-      const number=i===this.side?1:2
-      const who=duo?number+'P':!i?'我方':this.mode==='solo'?'电脑':'好友'
-      const name=names[i],canvas=portraits[i]
-      const hero=choice?.hero??choices[number-1].hero
-      if(canvas.dataset.hero!==hero){
-        canvas.width=960
-        canvas.height=830
-        const face=faces[hero]
-        if(face){
-          canvas.getContext('2d')!.drawImage(face,0,0)
-          canvas.dataset.hero=hero
-        }else delete canvas.dataset.hero
-      }
-      canvas.parentElement!.classList.toggle('undecided',!choice)
-      name.querySelector('i')!.textContent=number+'P'
-      name.querySelector('strong')!.textContent=choice?heroes[choice.hero].name:'待选择'
-      name.dataset.team=String(number)
-      const status=el(i?'#pickRight':'#pickLeft')
-      status.textContent=who+' · '+(locked?'已锁定':choice?'预选中':'选人中')
-      status.parentElement!.classList.toggle('locked',locked)
-      const button=buttons[i]
-      button.disabled=!this.portraitsReady||!mine||locked
-      button.textContent=locked?'✓ 已锁定':!mine?'等待锁定':!choice?'重新预选':this.mode==='practice'?'开始练习':'锁定角色'
-      el(i?'#rightKeys':'#leftKeys').textContent=!mine?
-        (this.mode==='solo'?'自动准备':locked?'等你锁定后开赛':'双方锁定后开赛'):locked?'等待对方锁定':
-        i?'← → 切换　O 确认　P 取消':'A D 切换　J 确认　K 取消'
-    }
-    const hero=this.choices[this.active]?.hero??'storm'
+    this.renderPicker()
+  }
+  private renderPicker(){
+    const practice=this.mode==='practice'
+    const i=this.active,choice=this.choices[i],locked=this.locked[i]
+    const number=i===this.side?1:2
+    const cpu=this.pickingCpu
+    const badge=cpu?'CPU':number+'P'
+    const hero=choice?.hero??choices[number-1].hero
+    const info=heroes[hero]
+    if(practice)this.portrait(0)
+    if(i===0)el('#skillKey').textContent=info.skill
     screen.dataset.hero=hero
-    el('#skillKey').textContent=heroes[hero].skill
-    el('.skillBar strong').textContent=heroes[hero].skill
-    el('#skillText').innerHTML=heroes[hero].description
+    screen.classList.toggle('undecided',!choice)
+    screen.style.setProperty('--hero',info.color)
+    const title=el('.heroName')
+    title.dataset.team=String(number)
+    title.querySelector('i')!.textContent=badge
+    title.querySelector('strong')!.textContent=choice?info.name:'待选择'
+    el('.skillTitle strong').textContent=info.skill
+    el('.skillTitle small').textContent=info.portrait.title
+    el('#skillText').innerHTML=choice?skillDetails(info.description):'点击下方角色，查看海报和技能。'
+    el('#ultimateKey').textContent=i?'I':'L'
+    el('#manualSkill').hidden=cpu
+    el('#cpuSkill').hidden=!cpu
+    const status=el('#pickLeft')
+    if(this.mode==='online')status.textContent=locked?'等待好友锁定…':this.locked[1]?'好友已锁定':'好友选人中'
+    else if(this.mode==='duo')status.textContent=number+'P 选择角色'
+    else if(practice)status.textContent=locked?'我方 · 已锁定':choice?'我方 · 预选中':'我方 · 选人中'
+    else {
+      el('#pickBack').textContent=cpu?'‹　重选我方':'‹　返回'
+      status.textContent=cpu?'2 / 2　选择电脑对手':'1 / 2　选择你的角色'
+    }
+    status.parentElement!.classList.toggle('locked',locked)
+    fight.disabled=!this.portraitsReady||locked
+    fight.textContent=locked?'✓ 已锁定':!choice?'重新预选':practice?'开始练习':cpu?'确认对手':'锁定角色'
+    el('#leftKeys').textContent=locked?'':cpu?'A D 切换　J 确认　K 上一步':
+      i?'← → 切换　O 确认　P 取消':'A D 切换　J 确认　K 取消'
     this.tiles.forEach((tile,index)=>{
-      tile.disabled=!this.portraitsReady||this.locked[this.active]
-      tile.setAttribute('aria-pressed',String(indexOf(this.choices[this.active])===index))
-      const cursors=tile.querySelectorAll('i')
-      for(const i of sides){
-        const tag=i===this.side?'1P':'2P'
-        cursors[i].dataset.team=tag[0]
-        cursors[i].textContent=!(i&&this.mode==='practice')&&indexOf(this.choices[i])===index?tag:''
-      }
+      const selected=indexOf(choice)===index
+      el('#'+choices[index].hero+'Art').hidden=choices[index].hero!==hero||!this.portraitsReady
+      tile.disabled=!this.portraitsReady||locked
+      tile.setAttribute('aria-pressed',String(selected))
+      const tag=tile.querySelector('i')!
+      tag.dataset.team=String(number)
+      tag.textContent=selected?badge:''
     })
   }
   key(e:KeyboardEvent){
-    if(!this.portraitsReady)return
+    if(!this.portraitsReady||this.locked.every(Boolean))return
     if(e.code==='Enter'&&e.target instanceof HTMLButtonElement&&!el('#portraits').contains(e.target))return
     const duo=this.mode==='duo'
-    const i:Side=duo&&['ArrowLeft','ArrowRight','KeyO','KeyP'].includes(e.code)?1:0
+    const i:Side=duo?(['ArrowLeft','ArrowRight','KeyO','KeyP'].includes(e.code)?1:0):this.active
     if(!['KeyA','KeyD','ArrowLeft','ArrowRight','KeyJ','KeyK','Enter',...(duo?['KeyO','KeyP']:[])].includes(e.code))return
     e.preventDefault()
     if(e.repeat)return
     if(e.code==='Enter')return this.confirm(this.active)
     if(e.code==='KeyJ'||e.code==='KeyO')return this.confirm(i)
+    if(e.code==='KeyK'&&this.pickingCpu)return this.reselectPlayer()
     if(e.code==='KeyK'||e.code==='KeyP')return this.choose(i,null)
     const direction=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1
     const index=this.choices[i]?indexOf(this.choices[i]):(i===this.side?0:1)
