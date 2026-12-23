@@ -15,6 +15,10 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'XiaoCoding08/badminton' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    # The two branches can point to the same tested tree. Never race their uploads.
+    concurrency:
+      group: publish-shuttle-${{ github.sha }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -44,4 +48,9 @@ jobs:
       - name: Publish verified server package
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/deploy/publish.sh
+        run: |
+          bash scripts/deploy/publish.sh "$GITHUB_REF_NAME"
+          # A single multi-ref push can produce just one run. The other channel
+          # is eligible only if GitHub confirms the very same full commit.
+          if [[ "$GITHUB_REF_NAME" == main ]]; then other=dev; else other=main; fi
+          bash scripts/deploy/publish.sh "$other"

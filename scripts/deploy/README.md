@@ -9,11 +9,11 @@
 
 ## 已有双分支服务器切换到 GitHub Actions
 
-推送到 `main` 或 `dev` 后，[工作流](../../.github/workflows/deploy.yml) 在 GitHub 的 Ubuntu 运行器中安装锁定依赖，执行游戏测试和部署测试，构建联机包，再对打包后的服务执行 WebSocket 测试。两个分支独立运行，同分支新推送会取消正在运行的旧任务。只有通过检查的最新提交才能发布。手动重跑时选择对应分支。
+推送到 `main` 或 `dev` 后，[工作流](../../.github/workflows/deploy.yml) 在 GitHub 的 Ubuntu 运行器中安装锁定依赖，执行游戏测试和部署测试，构建联机包，再对打包后的服务执行 WebSocket 测试。两个分支独立运行，同分支新推送会取消正在运行的旧任务。只有通过检查的最新提交才能发布。如果一次推送将两个分支同步到同一提交，只需一条工作流成功便可为两边各发布一份独立的包。每次上传前都会核对目标分支的完整提交号，两个分支有差异时不跨分支发布。手动重跑时选择对应分支。
 
 [发布脚本](publish.sh) 使用仅在发布步骤传入的 GitHub 内置令牌，需要仓库允许 Actions 写入仓库内容并更新预发布附件。每个分支使用一个公开的可更新预发布渠道 `shuttle-main` 或 `shuttle-dev`，只保留当前包和最多两个历史包。标签标记渠道创建时间，**判断版本请看附件名中的完整提交号**。项目必须保持公开，不能开启阻止替换渠道附件的不可变发布策略。两个分支都只应允许可信协作者推送。
 
-确认 [两条工作流](https://github.com/XiaoCoding08/badminton/actions/workflows/deploy.yml) 成功后，在已安装旧双分支服务的腾讯云 Ubuntu 终端执行一次。假设仓库在 `~/badminton`，需要 git、curl、Python 3 和 sudo 权限。
+确认 [发布工作流](https://github.com/XiaoCoding08/badminton/actions/workflows/deploy.yml) 成功且两个渠道都已发布后，在已安装旧双分支服务的腾讯云 Ubuntu 终端执行一次。假设仓库在 `~/badminton`，需要 git、curl、Python 3 和 sudo 权限。
 
 ```bash
 cd ~/badminton && git switch main && git pull --ff-only origin main && bash scripts/deploy/actions.sh

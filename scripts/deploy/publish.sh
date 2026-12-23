@@ -2,29 +2,28 @@
 # Only publish the tested bundle. The server treats the full SHA, not the
 # channel's permanent tag, as the version identifier.
 set -euo pipefail
-branch=$GITHUB_REF_NAME
+branch=${1:-$GITHUB_REF_NAME}
 sha=$GITHUB_SHA
 case "$branch" in main|dev) ;; *) exit 2 ;; esac
 [[ "$sha" =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$sha" ]]
 tag=shuttle-$branch
 name=$tag-$sha.tar.gz
 api=repos/$GITHUB_REPOSITORY
+current() {
+  local head
+  head=$(gh api "$api/git/ref/heads/$branch" --jq .object.sha)
+  if [[ "$head" != "$sha" ]]; then
+    echo "Skipping $branch at $head, tested $sha"
+    exit 0
+  fi
+}
+current
 file=$RUNNER_TEMP/$name
 test -s server/out/public/index.html
 test -s server/out/server.cjs
 printf '%s %s\n' "$branch" "$sha" > server/out/REVISION
 tar -czf "$file" -C server/out REVISION server.cjs LICENSES.txt public
 digest=sha256:$(sha256sum "$file" | cut -d' ' -f1)
-
-current() {
-  local head
-  head=$(gh api "$api/git/ref/heads/$branch" --jq .object.sha)
-  if [[ "$head" != "$sha" ]]; then
-    echo "Superseded by $head, skipping publication"
-    exit 0
-  fi
-}
-current
 if ! gh release view "$tag" >/dev/null 2>&1; then
   gh release create "$tag" --target "$sha" --prerelease --latest=false \
     --title "Shuttle Duel · $branch" \
