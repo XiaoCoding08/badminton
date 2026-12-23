@@ -8,8 +8,8 @@ import {presentation} from '../characters/presentation'
 import {mix} from '../characters/common/jump'
 
 const illustrations={
-  storm:{image:new Image(),url:judgmentUrl,x:.67,y:.46,title:'DIVINE JUDGMENT',name:'神罚降临'},
-  engineer:{image:new Image(),url:overdriveUrl,x:.74,y:.53,title:'FULL THROTTLE',name:'火力全开'}
+  storm:{image:new Image(),url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT',name:'神罚降临'},
+  engineer:{image:new Image(),url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE',name:'火力全开'}
 }
 export function prepareHighlight(hero:Hero){
   // Never block joining a room if the optional illustration is unavailable.
@@ -40,11 +40,12 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
   const art=dedicated?special.image:document.getElementById(hero+'Art') as HTMLImageElement
   const {x,y,zoom,title,ink}=heroes[hero].portrait
   const accent=judgment?'#ffda7a':heroes[hero].color
-  const span=mix(348,239,shared),eye=mix(208,151,shared)
+  // Scale the frame and portrait together. Jumping only moves the strip up.
+  const fullSpan=348,span=mix(fullSpan,239,shared),eye=span*.7
   const enter=1-(1-clamp(t/.16))**3,exit=clamp((t-.65)/.34)**2
   const w=(span+30)*enter-30
   const airborne=clamp(p.height/48)
-  const h=(mix(37,32,shared)-6*airborne)*(1-exit)
+  const h=span*.14*(1-exit)
   c.save()
   c.translate(p.facing===1?0:480,93-12*airborne)
   c.scale(p.facing,1)
@@ -62,14 +63,16 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
   c.fillRect(0,-h,span,2*h)
   if(art.naturalWidth){
     c.save()
-    const k=zoom*mix(1,.82,shared)*(1.09-.13*t)
+    const width=span*(1-.07*t)
     c.translate(eye-32*(1-enter),0)
     c.imageSmoothingEnabled=true
     if(dedicated){
-      const width=span*(1.22-.13*t)
       c.drawImage(art,-width*special.x,-width*special.y/3,width,width/3)
     }else{
+      const k=zoom*width/fullSpan
       c.scale(-k,k)
+      // Extend the mirrored poster's edge under the title gradient.
+      c.drawImage(art,art.naturalWidth-1,0,1,art.naturalHeight,480-x,-y,span/k,240)
       c.drawImage(art,-x,-y,480,240)
     }
     c.restore()
