@@ -14,13 +14,14 @@ import {arena} from '../maps/arena'
 import {views} from './perspective'
 import {flightTrail,RemoteMotion,renderBall} from './flight'
 import {drawIllusions} from '../characters/magician/effects'
+import {drawJudgment} from '../characters/storm/lightning'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
-import {cutIn} from './ultimate'
+import {cutIn,dimArena,prepareHighlight} from './ultimate'
 import type {Hero,Lineup} from '../characters/registry'
 import {drawLaunchRing,drawSonicBoom} from './sonicBoom'
 import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
 
-const status=(p:Match['players'][number])=>p.stun?'stun':p.knock?'knock':p.slow?'slow':''
+const status=(p:Match['players'][number])=>p.field?Math.ceil(p.field*REAL_STEP*10):p.stun?'stun':p.knock?'knock':p.slow?'slow':''
 
 function net(c:Ctx){
   oval(c,NET,FLOOR+3,10,2,'#177266')
@@ -108,8 +109,12 @@ export class Court extends Phaser.Scene {
   restart(first:Side, level: Level | null = this.partner?.level ?? null,practice?:Settings){
     this.partner = level ? new Partner(level) : null
     this.match=this.online?.state ?? (practice?new Practice(this.lineup,practice):new Match(first,this.lineup))
+    for(const p of this.match.players)if(p.hero&&(!practice||p.side===0))prepareHighlight(p.hero)
     if(this.practice)this.barrelY=this.practice.profile.y
-    if(!this.online&&!practice&&this.fullRage)for(const p of this.match.players)p.rage=100
+    if(!this.online&&this.fullRage){
+      this.match.players[0].rage=100
+      if(!practice)this.match.players[1].rage=100
+    }
     this.clearKeys()
     this.steps=[new Footwork(),new Footwork()]
     this.remote=new RemoteMotion()
@@ -166,7 +171,6 @@ export class Court extends Phaser.Scene {
       if(!this.online?.state.freeze||m.rally!==rally)this.elapsed+=STEP
       for(const input of this.inputs){input.jump=input.ultimate=false;input.shot=undefined}
       for(const e of m.events){
-        if(e==='shock'&&!this.reducedMotion.matches)this.cameras.main.shake(126,.007)
         const kind=strikeFor(e,m)
         if(kind)this.impact(e,kind)
         else if(e==='awaken'){
@@ -188,7 +192,8 @@ export class Court extends Phaser.Scene {
     const c=this.screen.context,view=this.view
     const b=this.online?renderBall(m,this.timeLeft/REAL_STEP):m.ball
     c.clearRect(0,0,480,252)
-    stormScene(c,m,view,this.elapsed)
+    if(this.castMask)dimArena(c,m)
+    stormScene(c,m,view,this.elapsed,this.reducedMotion.matches)
     if(this.castMask)cutIn(c,m,view,this.reducedMotion.matches)
     net(c)
     const hit=this.hit
@@ -227,7 +232,8 @@ export class Court extends Phaser.Scene {
       drawIllusions(c,m,view,hit,b)
     }else if(m.phase==='play') {
       oval(c,Math.round(view.x(b.x)),FLOOR,5,1,'#135961a0')
-      if(hit)drawTrail(c,this.online&&!m.pending?flightTrail(b,b,view):this.trail,hit)
+      if(b.judgment&&!m.pending)drawJudgment(c,flightTrail(b,b,view),b.ticks,this.reducedMotion.matches)
+      else if(hit&&!m.pending)drawTrail(c,this.online?flightTrail(b,b,view):this.trail,hit)
     }
     if(hit)drawImpact(c,hit,this.stop.age,this.reducedMotion.matches)
     const angle = m.phase==='ready' ? Math.PI/2-.52*view.direction(m.players[m.server].facing)

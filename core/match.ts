@@ -1,11 +1,12 @@
 import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
 import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY} from './constants.ts'
-import {tickStorm,type Zone} from '../characters/storm/skill.ts'
-import {applyKnockback} from '../characters/engineer/skill.ts'
+import {tickStorm,stormState,thunderGain,startField,turnFactor,JUDGMENT_SPEED,type Zone} from '../characters/storm/skill.ts'
+import {applyKnockback,fireCannon,OVERDRIVE} from '../characters/engineer/skill.ts'
 
 export * from './constants.ts'
-export {WARNING,SMASH_WARNING,STUN,FLASH,RADIUS,type Zone} from '../characters/storm/skill.ts'
+export const STUN = Math.round(.45 / REAL_STEP)
+export {WARNING,FLASH,RADIUS,type Zone} from '../characters/storm/skill.ts'
 export {KNOCK,SLOW,OVERDRIVE} from '../characters/engineer/skill.ts'
 
 export const WIN_SCORE = 11
@@ -14,24 +15,39 @@ export const RUN_SPEED = 202 * MOVE_SCALE
 const RECOVERY_SPEED = 50 * MOVE_SCALE
 const SHUTTLE_SPEED = 1.08
 const SMASH_SPEED = 1.05
+const SWING_TIME = .27
 // Count the serve as shot one. A new speed applies only to the next flight.
 export const rallyBoost = (rally:number) => 2 * Math.min(4,Math.floor(Math.max(0,rally-1)/4))
 type Quality = 'normal' | 'perfect' | 'weak' | 'low' | 'placed'
 export type Side = 0 | 1
 export type Shot = 'clear' | 'drop' | 'lob'
-export type Event = 'serve' | 'clear' | 'drop' | 'smash' | 'point' | 'win' | 'jump' | 'miss' | 'awaken' | 'strike' | 'shock' | 'charged'
+export type Event = 'serve' | 'clear' | 'drop' | 'smash' | 'point' | 'win' | 'jump' | 'miss' | 'field' | 'awaken' | 'strike' | 'shock' | 'charged'
 export type Input = { dir: number, jump?: boolean, ultimate?:boolean, shot?: Shot }
 export const empty = (): Input => ({dir: 0})
 const clamp = (x:number, low:number, high:number) => Math.max(low, Math.min(x, high))
 function player(side: Side, hero?: Hero) {
-  return { side, hero, rage:0, charges:0, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
+  return { ...stormState(), side, hero, rage:0, charges:0, pursuit:false, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
     swing:0, buffer:0, recovery:0, shot:'clear' as Shot, angle:0, points:0 }
 }
 // Each cast has its own visual timer. It never gates simulation or input.
-export const CUT_IN_TICKS = Math.round(.6 / REAL_STEP)
+export const CUT_IN_TICKS = Math.round(.72 / REAL_STEP)
 export type Player = ReturnType<typeof player>
-const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, path:null as SmashPath|null, smash:false, drop:false, quality:'normal' as Quality, skill:null as Hero|null})
+const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, path:null as SmashPath|null, smash:false, drop:false, judgment:false, followUp:false, quality:'normal' as Quality, skill:null as Hero|null, defence:null as 'clear'|'drop'|null})
 const sides = [0, 1] as const
+const swingAge = (p:Player)=>Math.round((SWING_TIME-p.swing)/STEP)
+
+// A buffered swing connects as soon as the shuttle enters reach. Grade both
+// its age and the contact position, even for an unbuffered, same-step hit.
+function defenceQuality(b:ReturnType<typeof shuttle>,p:Player,ahead:number,height:number){
+  const age = swingAge(p)
+  if(p.shot==='clear'){
+    return age<=7 && ahead>=4 && ahead<=30 && height>=20 && height<=50 ? 'placed' : 'normal'
+  }
+  if(age>10 || height<16 || ahead< -4)return 'weak'
+  // Faster attacks also spend fewer steps crossing the sweet spot.
+  const [near,far,maxAge] = b.judgment ? [7,24,4] : b.quality==='perfect' ? [4,27,5] : [1,32,7]
+  return age<=maxAge && ahead>=near && ahead<=far && height>=20 && height<=54 ? 'perfect' : 'normal'
+}
 
 export class Match {
   players:Player[]
@@ -75,7 +91,11 @@ export class Match {
     const height=FLOOR-receiveY-p.height
     if(receiveY>FLOOR-82 || height<34)return 'low'
     if(p.height<30 || ahead<0 || ahead>38 || height>66)return 'edge'
-    if(p.height>=46 && height>=42 && height<=63 && ahead>=5 && ahead<=33)return 'perfect'
+    // An early buffer can catch the very top of reach. Don't turn the entire
+    // buffer into a perfect window when the extra two units reach that edge.
+    const margin=p.hero==='engineer' && p.pursuit && (!p.buffer || swingAge(p)<=2) ? 2 : 0
+    if(p.height>=46-margin && height>=42-margin && height<=63+margin &&
+       ahead>=5-margin && ahead<=33+margin)return 'perfect'
     return 'clean'
   }
 
@@ -89,35 +109,54 @@ export class Match {
     // Reaching behind, scooping off the floor or stretching at full stride
     // gives a lift, even when the player tried to aim short.
     const stretched = ahead < -16 || height < 11 || (ahead > 46 && p.run*p.facing>0)
-    const block = !serve && !stretched && p.shot==='drop' && b.smash && ahead>=4 && ahead<=27 && height>=20 && height<=48 && p.swing>=.21
-    const weak = contact==='edge' || (!serve && !attack && stretched)
+    const defence = !serve && !attack && b.smash && p.shot!=='lob' ? p.shot : null
+    // Read the incoming cannon before the defender's skill replaces it.
+    // Both powered shots force K up, while J keeps its normal timing grades.
+    const cannonBlock = defence==='drop' && b.skill==='engineer'
+    const grade = cannonBlock ? 'weak' : defence && !stretched && defenceQuality(b,p,ahead,height)
+    const block = grade==='perfect'
+    const weak = grade==='weak' || contact==='edge' || (!serve && !attack && stretched)
     const smash = attack && !weak
     const drop = !serve && !weak && p.shot==='drop'
     const slice = drop && airborne && b.y<TAPE-7 && !b.smash
     const perfect = smash && contact==='perfect'
-    // Take the shuttle early and in front to attack either corner. Returning
-    // a smash still uses the defensive profiles, even at the same height.
-    const placed = !serve && !weak && !attack && !b.smash && p.shot!=='lob' &&
-      ahead>=0 && ahead<=38 && height>=34 && (!airborne || slice)
+    // Only the deep defensive clear shares an attacking placement profile.
+    const placed = grade==='placed' || (!serve && !weak && !attack && !b.smash && p.shot!=='lob' &&
+      ahead>=0 && ahead<=38 && height>=34 && (!airborne || slice))
+    b.defence=defence
     // Apply the incoming effect before the return replaces the shuttle's skill.
-    if(!serve&&b.skill)heroes[b.skill].ability.onReceive?.(p,b.smash)
+    if(!serve&&b.skill){
+      heroes[b.skill].ability.onReceive?.(p,b.smash)
+      if(b.skill==='engineer'&&!b.followUp)this.players[this.last].pursuit=true
+    }
     b.skill=null
+    b.judgment=false
+    b.followUp=false
     if(!serve){
-      this.gain(p,6+(perfect?4:block?6:0))
-      if(p.charges&&p.hero){
-        const ability=heroes[p.hero].ability
-        if(!ability.smashOnly||smash){
+      if(p.hero==='storm'){
+        if(p.field)b.skill='storm'
+      }else{
+        if(p.hero==='engineer'){
+          const cannon=fireCannon(p,contact==='clean'||perfect,perfect)
+          if(cannon)b.skill='engineer'
+          b.followUp=cannon==='follow'
+        }else if(p.hero==='magician'&&p.charges){
           p.charges--
           b.skill=p.hero
-          ability.onReturn?.(this,p,smash)
         }
+        this.gain(p,6+(perfect?4:block?6:0))
+      }
+      if(b.followUp || (b.skill&&heroes[b.skill].ability.onReturn?.(this,p,perfect))){
+        b.judgment=b.skill==='storm'
+        p.cutIn=CUT_IN_TICKS
+        if(!this.events.includes('awaken'))this.events.push('awaken')
       }
     }
     b.quality = weak ? 'weak' : perfect || block ? 'perfect' : placed ? 'placed' : contact==='low' ? 'low' : 'normal'
     // Each profile specifies landing depth, time before the rally multiplier,
     // horizontal drag, and vertical lift. Keep a generous base duration even
     // for short shots near the tape, where distance adds little flight time.
-    const boost=b.skill?(heroes[b.skill].ability.speed??1):1
+    const boost=b.followUp?1+OVERDRIVE.followBonus/100:b.judgment?JUDGMENT_SPEED:b.skill?(heroes[b.skill].ability.speed??1):1
     const flight = (depth:number, seconds:number, perPixel:number, drag:number, lift:number) => {
       const distance=NET+p.facing*depth-b.x
       const pace = smash && contact!=='low' ? SMASH_SPEED : 1
@@ -125,21 +164,24 @@ export class Match {
       const time=(seconds+Math.abs(distance)*perPixel)/speed
       // Smashes specify the total drag over the flight. Other strokes
       // retain their per-second coefficient at the base game speed.
-      return {distance,time,drag:smash?drag/time:drag*speed,lift}
+      return {depth,distance,time,drag:smash?drag/time:drag*speed,lift}
     }
     // Solve the arc from a fixed peak so even a low contact climbs high.
     // The shuttle and its feathers must stay below the scoreboard (y=38).
     const end = FLOOR - 3
     const highClear = !serve && !weak && !smash && p.shot==='clear'
-    const peak = highClear ? (placed ? 48 : 53) : 55
+    const pop = defence==='drop' && weak
+    const peak = pop ? Math.min(cannonBlock?70:84,b.y) : highClear ? (placed ? 48 : 53) : 55
     const maxArc = (Math.sqrt(b.y-peak) + Math.sqrt(end-peak)) ** 2
     const returnLift = 410 - Math.max(0,145-b.y)*2.7
-    const {distance,time,drag,lift} =
+    const {depth,distance,time,drag,lift} =
       serve   ? flight(134,1.35,0,1.12,returnLift) :
+      pop     ? flight(96,cannonBlock?1.34:1.20,0,1.12,maxArc) :
       weak    ? flight(96,1.20,0,1.12,returnLift) :
       perfect ? flight(142,.51,.00051,SMASH_DECAY.perfect,SMASH_LIFT.perfect) :
       smash   ? flight(159,.59,.00067,SMASH_DECAY.normal,SMASH_LIFT.normal) :
       block   ? flight(38,.91,.0007,1.95,130) :
+      defence==='drop' ? flight(74,1.02,.0008,1.35,300) :
       placed && slice ? flight(26,.88,.0008,3.05,54) :
       placed && drop ? flight(26,.91,.0008,2.35,122) :
       placed  ? flight(208,1.24,.00085,.40,maxArc) :
@@ -147,6 +189,7 @@ export class Match {
       drop    ? flight(59,.97,.0008,1.12,205) :
       p.shot==='lob' ? flight(148,1.14,.001,1.12,returnLift) :
                 flight(182,1.20,.00095,.60,maxArc)
+    if(!serve&&p.hero==='storm')this.gain(p,thunderGain(p,depth,perfect))
     const loss = 1 - Math.exp(-drag * time)
     const u = clamp(-Math.log(1 - loss * (NET-b.x) / distance) / drag / time, .03, .97)
     const clearance = (b.y + (end-b.y)*u - TAPE + 10) / (u*(1-u))
@@ -191,13 +234,17 @@ export class Match {
     this.reason = reason
     this.zones=[]
     for(const p of this.players){
-      this.gain(p,p.side===winner?8:15)
+      if(p.hero!=='storm')this.gain(p,p.side===winner?8:15)
+      Object.assign(p,stormState())
+      p.pursuit=false
       p.slow=p.knock=p.stun=0
     }
     this.phase = ++this.players[winner].points === WIN_SCORE ? 'over' : 'point'
     this.delay = 1.25
     this.events.push(this.phase === 'over' ? 'win' : 'point')
   }
+
+  protected canStartField(){return this.phase==='play'}
 
   step(inputs:Input[]) {
     this.events.length = 0
@@ -226,21 +273,29 @@ export class Match {
       p.run = input.dir
       // Keep held direction for network replay, even when motion is locked.
       if(p.stun){
-        // Lightning interrupts an existing wind-up too. No queued shot
+        // A hard lock interrupts an existing wind-up too. No queued shot
         // may connect during the stun or be fired automatically on release.
         p.buffer=p.swing=0
         continue
       }
       // Activate before resolving contact so L + J/K powers this very return.
-      if(input.ultimate&&p.hero&&p.rage===100&&!p.charges){
-        p.rage=0
-        p.charges=3
-        p.cutIn=CUT_IN_TICKS
-        if(!this.events.includes('awaken'))this.events.push('awaken')
+      if(input.ultimate&&p.hero&&p.hero!=='engineer'&&p.rage===100&&!p.charges){
+        if(p.hero==='storm'){
+          if(this.canStartField()&&!p.field){
+            p.rage=0
+            startField(p)
+            if(!this.events.includes('field'))this.events.push('field')
+          }
+        }else{
+          p.rage=0
+          p.charges=3
+          p.cutIn=CUT_IN_TICKS
+          if(!this.events.includes('awaken'))this.events.push('awaken')
+        }
       }
       const {speed,recoil}=applyKnockback(p,p.recovery>0 ? RECOVERY_SPEED : RUN_SPEED)
       const limit = this.phase==='ready' && i===this.server ? 69 : 21
-      p.x = clamp(p.x + p.run*speed*STEP + recoil, i ? NET+limit : 24, i ? 456 : NET-limit)
+      p.x = clamp(p.x + p.run*speed*turnFactor(p)*STEP + recoil, i ? NET+limit : 24, i ? 456 : NET-limit)
       if (input.jump && p.height === 0 && !p.recovery) {
         p.vy = 277
         this.events.push('jump')
@@ -252,7 +307,7 @@ export class Match {
       p.buffer = Math.max(0, p.buffer-STEP)
       if (input.shot && !p.swing) {
         p.shot = input.shot
-        p.swing = .27
+        p.swing = SWING_TIME
         const jumpAttack = this.phase==='play' && p.height>0 && input.shot==='clear'
         p.buffer = jumpAttack ? .10 : fastSmash ? .16 : .22
         p.angle = -.5
@@ -294,7 +349,7 @@ export class Match {
       return this.point(outside ? receiver : b.x < NET ? 1 : 0, outside ? '出界' : '落地')
     }
     const p = this.players[receiver]
-    // Preserve the old receive window, including buffered shots and precise blocks.
+    // Reach stays independent of the quality of the resulting return.
     // The next shot still starts at the actual shuttle position, without snapping.
     const dx = (b.x-p.x)*p.facing, h = FLOOR-p.height-receiveY
     const reachable = fastSmash ? dx>=-20 && dx<=43 && h>=3 && h<=64 :

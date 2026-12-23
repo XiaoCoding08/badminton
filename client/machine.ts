@@ -1,5 +1,5 @@
 import {FLOOR} from '../core/match'
-import {muzzleX,type Practice} from '../core/practice'
+import {machineX,type Practice} from '../core/practice'
 import {box,line,oval,ink,type Ctx} from './pixels'
 
 export function machinePreview(canvas:HTMLCanvasElement){
@@ -82,7 +82,7 @@ export function drawFeeder(c:Ctx,m:Practice,reduced:boolean,y:number){
   const ready=m.phase==='ready'
   const recoil=incoming&&!reduced?Math.max(0,1-m.ball.ticks/13):0
   c.save()
-  c.translate(muzzleX+34*2/3,FLOOR)
+  c.translate(machineX,FLOOR)
   c.scale(2/3,2/3)
   machine(c,Math.round((y-FLOOR)*1.5),ready?m.loaded:0,recoil)
   c.restore()

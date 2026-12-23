@@ -1,4 +1,5 @@
-import {FLOOR, STUN, FLASH, SMASH_WARNING, RADIUS, WARNING, type Match, type Player} from '../../core/match'
+import {FLOOR,NET,REAL_STEP,type Match,type Player} from '../../core/match'
+import {WARNING,FLASH,FIELD,MAGNET,TURN,JUDGMENT_RADIUS} from './skill'
 import {box,line,oval,sprite,surface,type Ctx} from '../../client/pixels'
 import type {Perspective} from '../../client/perspective'
 
@@ -50,7 +51,7 @@ export function drawHead(c:Ctx,side:number){
 const arc=[[-14,6],[-8,0],[0,-2.5],[8,0],[14,6]]
 // Centers of the five embossed drum faces on the ceremonial sprite.
 const crest=[[-16,-50],[-9,-54],[-2,-56],[5,-53],[10,-47]]
-function drums(c:Ctx,glow:number,tint:string){
+function drums(c:Ctx,glow:number,tint:string,primed:boolean){
   c.lineWidth=1.6
   c.strokeStyle='#d78b26'
   c.beginPath()
@@ -76,7 +77,7 @@ function drums(c:Ctx,glow:number,tint:string){
     c.moveTo(1.7,-2.8);c.lineTo(-1.9,.42);c.lineTo(-.17,.42)
     c.lineTo(-1.5,2.9);c.lineTo(2,-.52);c.lineTo(.2,-.52)
     c.closePath()
-    c.fillStyle=active?'white':tint
+    c.fillStyle=primed&&i===2?gold:active?'white':tint
     if(active){c.shadowBlur=5;c.shadowColor=tint}
     c.fill()
     c.restore()
@@ -99,12 +100,12 @@ export function bolt(c:Ctx,x:number,y:number,u:number,v:number,seed:number,color
 export function mantle(c:Ctx,p:Player,t:number,x:number,top:number,tint:string,proud:boolean){
   c.save()
   c.translate(-4,-32)
-  const power=!!p.charges||!!p.cutIn
+  const power=p.field>0
   const col=flash(p.side)
   if(power||p.rage===100){
     for(const dir of [-1,1])bolt(c,dir*13,30,dir*26,-19,Math.floor(t*12)+dir,col)
   }
-  const lit=power?5:Math.floor(p.rage/20)
+  const lit=power?Math.min(5,1+Math.floor((FIELD-p.field)*REAL_STEP/.052)):Math.floor(p.rage/20)
   if(proud){
     c.strokeStyle=light
     c.lineWidth=1
@@ -112,18 +113,15 @@ export function mantle(c:Ctx,p:Player,t:number,x:number,top:number,tint:string,p
     c.shadowBlur=6
     for(let i=0;i<lit;i++){
       c.beginPath()
+      c.strokeStyle=p.judgmentReady&&i===2?gold:light
       c.arc(crest[i][0]+4,crest[i][1]+32,3.7,0,Math.PI*2)
       c.stroke()
     }
   }else{
     c.translate(4+x,32+top+.5*Math.sin(t*3))
-    drums(c,lit,tint)
+    drums(c,lit,tint,p.judgmentReady)
   }
   c.restore()
-  if(p.stun){
-    bolt(c,-19,-42,19,-11,Math.floor(t*19),gold,3)
-    bolt(c,15,-45,-14,-6,Math.floor(t*24),light,3)
-  }
 }
 
 const clouds=surface(480,252)
@@ -132,128 +130,80 @@ for(let i=0;i<35;i++){
   oval(clouds,i*15,y,30,18,'#513b96')
   oval(clouds,i*15,y-4,32,19,'#151437')
 }
-export function stormScene(c:Ctx,m:Match,view:Perspective,t:number){
-  const frame=Math.floor(t*14)
-  if(m.zones.length||m.players.some(p=>p.hero==='storm'&&(p.charges||p.cutIn))){
-    box(c,0,0,480,252,'#140d4665')
+export function stormScene(c:Ctx,m:Match,view:Perspective,t:number,reduced:boolean){
+  const frame=reduced?0:Math.floor(t*14)
+  if(m.zones.length||m.players.some(p=>p.field)){
+    box(c,0,0,480,252,'#140d4638')
     c.globalAlpha=.84
     c.drawImage(clouds.canvas,0,0)
     c.globalAlpha=1
   }
   for(const z of m.zones){
-    const x=Math.round(view.x(z.x)),y=FLOOR+1
+    const x=view.x(z.x),y=FLOOR+1,r=z.radius
+    const wide=r===JUDGMENT_RADIUS
+    const col=wide?'#ffce49':'#60edff',base=wide?'#8c4512':'#0c477d'
+    c.save()
+    // Clip at the net without shifting the locked centre on either side.
+    c.beginPath()
+    c.rect(x<NET?0:NET,0,NET,252)
+    c.clip()
     if(z.left>0){
-      const remaining=z.left/(z.quick?SMASH_WARNING:WARNING)
-      const radius=Math.round(RADIUS*remaining)
-      // Translucent pillars show the same horizontal bounds in the air.
-      c.save()
-      const danger=c.createLinearGradient(0,y-105,0,y)
-      danger.addColorStop(0,'#ff540000')
-      danger.addColorStop(1,remaining<.3?'#ff4c18a0':'#ff842b54')
+      const remaining=z.left/WARNING
+      const danger=c.createLinearGradient(0,y-88,0,y)
+      danger.addColorStop(0,col+'00')
+      danger.addColorStop(1,col+(remaining<.3?'98':'40'))
       c.fillStyle=danger
-      c.fillRect(x-RADIUS,y-105,RADIUS*2,105)
-      c.globalAlpha=.52
+      c.fillRect(x-r,y-88,r*2,88)
       for(const dir of [-1,1]){
-        const edge=x+dir*RADIUS
+        const edge=x+dir*r
         for(let j=0;j<4;j++){
-          const h=6+(j*21+(1-remaining)*44)%84
-          line(c,edge,y-h,edge,y-h-8,'#ffc64c')
+          const h=6+(j*21+(reduced?0:(1-remaining)*44))%84
+          line(c,edge,y-h,edge,y-h-8,col)
         }
+        box(c,edge,y-9,1,13,'#ffffff')
       }
-      c.restore()
-      oval(c,x,y,RADIUS,8,'#700d34')
-      oval(c,x,y,RADIUS-1,7,'#ff6831')
-      oval(c,x,y,RADIUS-3,6,'#992240')
-      oval(c,x,y,radius,4,'#ffdf50')
-      for(const dir of [-1,1]){
-        const edge=x+dir*RADIUS
-        box(c,edge,y-9,1,13,'#fff7a1')
-        line(c,x+dir*4,y+11,x,y+15,'#fff98b',2)
+      oval(c,x,y,r,8,col)
+      oval(c,x,y,r-1.5,6,base)
+      if(wide){
+        oval(c,x,y,r-6,5,light)
+        oval(c,x,y,r-8,4,base)
       }
-      box(c,x-2,y+18,5,7,'#ff6426')
-      box(c,x-2,y+27,5,3,light)
-      box(c,x-1,y+18,3,6,light)
+      // Fixed danger edges, separate countdown below the players' feet.
+      box(c,x-r,y+11,2*r,4,dark)
+      box(c,x-r*remaining,y+12,2*r*remaining,2,col)
     }else{
-      c.save()
-      c.globalAlpha=(1+z.left/FLASH)*(z.hit?1:.6)
-      const col=flash(1-z.target)
-      const top=x+Math.round(Math.sin(frame)*26)
-      if(z.hit){
-        const glow=c.createLinearGradient(x-45,0,x+45,0)
-        glow.addColorStop(0,'#4a89ff00')
-        glow.addColorStop(.5,col)
-        glow.addColorStop(1,'#4a89ff00')
-        c.fillStyle=glow
-        c.fillRect(x-45,0,90,y)
-        bolt(c,top,0,x,y,frame,'#c9faff',11)
+      c.globalAlpha=(1+z.left/FLASH)*(z.hit?1:.55)
+      if(!reduced){
+        const top=x+Math.round(Math.sin(frame)*24)
+        bolt(c,top,0,x,y,frame,col,z.hit?8:4)
+        for(const dir of [-1,1])bolt(c,x,90,x+dir*(r-2),142,frame+dir,col,2)
       }
-      bolt(c,top,0,x,y,frame,col,6)
-      bolt(c,top+19,0,x,y,frame+40,col,2)
-      for(const dir of [-1,1])bolt(c,x,90,x+dir*37,142,frame+dir,col,2)
-      oval(c,x,y,RADIUS,7,col)
-      oval(c,x,y,RADIUS-4,4,'white')
-      for(let i=-3;i<=3;i++)line(c,x,y,x+i*14,y-22+Math.abs(i)*4,light,2)
-      c.restore()
+      oval(c,x,y,r,7,col)
+      oval(c,x,y,r-4,4,'white')
     }
+    c.restore()
   }
 }
 
-// A hit reads at the victim, not at the center of the original telegraph.
-// The shuttle is painted afterwards so it never disappears under the effect.
 export function shockFeedback(c:Ctx,m:Match,view:Perspective,t:number,reduced:boolean){
   for(const p of m.players){
-    if(!p.stun)continue
+    if(!p.magnet&&!p.turnSlow)continue
     const x=Math.round(view.x(p.x)),y=FLOOR-Math.round(p.height)
-    const left=p.stun/STUN,age=1-left
-    const seed=reduced?1:Math.floor(t*23)
+    const left=p.turnSlow?p.turnSlow/TURN:p.magnet/MAGNET
+    const seed=reduced?1:Math.floor(t*9)
+    const col=p.turnSlow?'#ffa041':'#80ebff'
     c.save()
-    if(!reduced&&age<.44){
-      const f=age/.44
-      const shock=c.createRadialGradient(x,y-22,2,x,y-22,62)
-      shock.addColorStop(0,'#fffecc')
-      shock.addColorStop(.34,'#ffd92792')
-      shock.addColorStop(1,'#ff5e0000')
-      c.globalAlpha=(1-f)*.95
-      c.fillStyle=shock
-      c.fillRect(x-64,y-86,128,128)
-      for(let i=0;i<13;i++){
-        const a=(i+.3)*Math.PI*2/13,r=(35+i%4*5)*(1+f*.58)
-        const u=r*Math.cos(a),v=r*Math.sin(a)
-        line(c,x+u*.56,y-22+v*.56,x+u,y-22+v,i%2?'#fffde1':'#ffaf2e',2)
-      }
-      c.globalAlpha=1
-    }
     for(const dir of [-1,1]){
-      bolt(c,x+dir*11,y-46,x+dir*20,y-12,dir+seed,'#ffb028',2)
-      bolt(c,x+dir*20,y-12,x+dir*6,y,dir-seed,'#ffdc40',2)
+      bolt(c,x+dir*13,y-36,x+dir*20,y-12,dir+seed,col,2)
+      bolt(c,x+dir*20,y-12,x+dir*6,y,dir-seed,col,2)
     }
-    // Keep the status visible after the bolt fades, even on an airborne hit.
-    for(let i=0;i<3;i++){
-      const a=i*Math.PI*2/3+(reduced?0:age*8)
-      const sx=x+16*Math.cos(a),sy=y-54+4*Math.sin(a)
-      c.beginPath()
-      for(let n=0;n<10;n++){
-        const angle=n*Math.PI/5-Math.PI/2+a*.2
-        const r=n%2?2:5
-        c.lineTo(sx+r*Math.cos(angle),sy+r*Math.sin(angle))
-      }
-      c.closePath()
-      c.lineWidth=1.6
-      c.strokeStyle='#482126'
-      c.stroke()
-      c.fillStyle='#ffeb47'
-      c.fill()
-    }
-    // Ground lock and countdown follow the actual stun ticks, even across
-    // a second player's cut-in, a pause, or a guest reconciliation.
     const cx=Math.min(451,Math.max(29,x))
-    box(c,cx-26,FLOOR+9,53,19,'#200e27')
-    box(c,cx-25,FLOOR+10,51,13,'#a62c14')
-    box(c,cx-24,FLOOR+24,Math.ceil(49*left),2,'#ffdc44')
-    c.font='italic 900 10px "PingFang SC","Microsoft YaHei",sans-serif'
+    box(c,cx-23,FLOOR+17,46,16,dark)
+    box(c,cx-21,FLOOR+30,Math.ceil(42*left),2,col)
+    c.font='900 9px "PingFang SC","Microsoft YaHei",sans-serif'
     c.textAlign='center'
-    c.fillStyle='#fff8c9'
-    c.fillText('雷击眩晕',cx,FLOOR+20)
+    c.fillStyle=col
+    c.fillText(p.turnSlow?'换向减速':'磁化 '+Math.ceil(p.magnet*REAL_STEP)+'s',cx,FLOOR+27)
     c.restore()
   }
 }

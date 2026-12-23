@@ -2,15 +2,23 @@ import {REAL_STEP} from '../../core/constants.ts'
 import type {Player} from '../../core/match.ts'
 import type {Skill} from '../skill.ts'
 
-export const OVERDRIVE = {speedBonus:20, push:48, slowPercent:40, slowSeconds:1.6} as const
+export const OVERDRIVE = {speedBonus:20, followBonus:30, push:48, slowPercent:40, slowSeconds:1.6} as const
 export const KNOCK = Math.round(.18 / REAL_STEP)
 export const SLOW = Math.round(OVERDRIVE.slowSeconds / REAL_STEP)
 const SLOW_FACTOR = 1-OVERDRIVE.slowPercent/100
-const SMASH_BOOST = 1+OVERDRIVE.speedBonus/100
+
+// Called once per actual return, before earning meter for this contact.
+export function fireCannon(p:Player,clean:boolean,perfect:boolean){
+  const follow=p.pursuit && perfect
+  p.pursuit=false
+  if(follow)return 'follow'
+  if(!clean||p.rage<100)return null
+  p.rage=0
+  return 'charged'
+}
 
 export const skill:Skill={
-  smashOnly:true,
-  speed:SMASH_BOOST,
+  speed:1+OVERDRIVE.speedBonus/100,
   onReceive(p,smash){
     if(!smash)return
     p.knock=KNOCK

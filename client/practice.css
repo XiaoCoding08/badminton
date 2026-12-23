@@ -1,6 +1,10 @@
 main:not(.training) :is(#practiceKey,#feedSetup,#feedTips),.home :is(#practiceStats,header .feedControls),
-.training :is(.mode,#serveKey,.control:has([data-code=KeyL])),
+.training :is(.mode,#serveKey),
 .training #selection :is(.fighter:nth-child(2),.versus,.fighterName.rival,.skillBar,.station:last-child){display:none}
+.training #meters div:last-child{display:none}
+.training #practiceStats{left:auto;right:3.6%;translate:none}
+#feedTips label{display:flex;align-items:center;gap:.9cqh;color:#ffdd34;cursor:pointer}
+#feedTips input{width:3.5cqh;height:3.5cqh;accent-color:#ffdd34;cursor:pointer}
 #practiceKey kbd{font:800 1.4cqw/1 sans-serif;padding:0 .45cqw}
 .training .showdown{background:repeating-linear-gradient(125deg,#1c519224 0 1.2cqh,transparent 1.2cqh 3.6cqh),linear-gradient(125deg,#081e53 58%,#073952)}
 .training .fighter:first-child{clip-path:polygon(0 0,99% 0,92% 42%,94% 40%,84% 100%,0 100%)}

@@ -2,6 +2,8 @@
 
 一款用 Phaser 3 和 TypeScript 制作的横版羽毛球游戏。两位玩家通过六位房间号联机，各自始终在左半场。也可以单人挑战电脑或用发球机练习。每局先得 11 分获胜。
 
+[游戏设计总纲与角色档案](GDD.md) · [角色开发与验收](docs/design/workflow.md) · [AI 开发指引](AGENTS.md)
+
 ![羽球对决主海报](assets/shuttle-duel.webp)
 
 ## 本地启动
@@ -26,7 +28,7 @@ npm run dev
 | W | 跳跃 |
 | J | 发球、高远球、起跳后扣杀，选人时确认 |
 | K | 地面或空中吊球、接杀挡网，选人时取消预选 |
-| L | 满怒时释放奥义 |
+| L | 帝君和魔术师充满后按键释放技能。机械师充满后自动强化扣杀 |
 
 雷霆帝君可以在对方场内召唤落雷，幻牌魔术师能打出真假难辨的分身球，天才机械师的强化扣杀会击退对手。详见[玩法与练习指南](GAMEPLAY.md)。
 
@@ -61,7 +63,7 @@ git switch -c feature/new-shot
 
 推送到 `main` 或 `dev` 会触发 [GitHub Actions](.github/workflows/deploy.yml) 测试、构建并发布对应分支的联机包。腾讯云已有的双分支服务需要[一次性切换下载模式](scripts/deploy/README.md)，切换前仍按原流程在本机构建。`main` 用于正式服 8787，`dev` 用于测试服 8788。首次安装后约每分钟检查一次，测试与构建通过后立即切换对应分支，会断开该服现有对局。启用自动部署后，不再手动执行 `sudo bash dist/shuttle.run`，避免两个服务争用同一端口。
 
-本版使用 `shuttle-v4`，快照包含全场顿帧剩余步数和双方缓存操作。更新后双方需刷新页面，旧版客户端不能混用。双方锁定角色后各自准备本局资源，交换同一局的 `assetsReady` 消息后才开赛。
+本版使用 `shuttle-v7`，快照包含机械师追击机会和免费重炮标记、雷场计时、高光机会、闪电扣杀标记、雷圈半径、磁化方向、全场顿帧剩余步数和双方缓存操作。更新后双方需刷新页面，旧版客户端不能混用。双方锁定角色后各自准备本局资源，交换同一局的 `assetsReady` 消息后才开赛。
 
 浏览器通过同源 WebSocket 路径 `/play` 建房和交换数据。服务器负责配对和转发，1P 负责比赛模拟和判分，2P 做本地预测与状态校正。延迟读数包含到好友浏览器再返回的全程。房间只存在于内存中，断线或重启后需重新开房。
 
@@ -79,6 +81,8 @@ Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，
 | 目录 | 主要职责 |
 | --- | --- |
 | [characters/](characters/) | 角色注册、各自的技能、动作、立绘和帧图。共用的动作计算和裁切工具在 `common/` |
+| [motion/](motion/README.md) | 正式动作工程、逐帧对照、发力分析和导出方法 |
+| [docs/design/](GDD.md#从哪里开始) | 美术、技能、动作、特效、打击感与验收规范 |
 | [core/](core/) | 比赛状态、击球、物理、计分、电脑对手和发球机 |
 | [client/](client/) | Phaser 场景、菜单、选人、键盘、音效和通用绘制 |
 | [maps/](maps/) | 体育馆和沙滩球场 |
@@ -87,6 +91,8 @@ Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，
 | [assets/](assets/) | 主菜单海报和背景音乐《Arcade Run》 |
 | [scripts/](scripts/) | 离线打包、动作预览、联机版构建和 Ubuntu 安装脚本 |
 | [tests/](tests/) | Node.js 回归测试 |
+
+本地工作文件按用途分开。试验过程放 `experiments/`，临时预览放 `previews/`，历史项目放 `archive/`，密钥放 `.local-only/`。这些目录均由 Git 忽略。构建可能清空 `dist/` 和 `server/out/` 中的文件，请把手工稿放到预览目录。
 
 ## 角色动作图
 
@@ -98,6 +104,7 @@ Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，
 
 | 文件 | 改什么 |
 | --- | --- |
+| `DESIGN.md` | 角色定位、造型依据、动作检查点、现行技能和候选改版。新建时参考[角色模板](docs/design/character-template.md) |
 | `config.ts` | 名称、技能说明、选人裁切与奥义特写参数 |
 | `skill.ts` | 技能规则、持续时间与数值。可回滚的状态保存在比赛对象里 |
 | `animation.ts`、`renderer.ts` | 动作顺序、触球分支和成品帧播放 |

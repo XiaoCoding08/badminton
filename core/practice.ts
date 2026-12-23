@@ -12,7 +12,7 @@ const profiles={
   smash:{target:106,y:108,time:.67,drag:SMASH_DECAY.normal/.67,lift:38}
 }
 const power={slow:.8,normal:1,fast:1.18}
-export const muzzleX=348
+export const muzzleX=348, machineX=muzzleX+34*2/3
 
 // Keep normal movement, contact windows and returns. Only the machine's
 // launch and the end of a rally differ from a match.
@@ -28,6 +28,7 @@ export class Practice extends Match {
 
   constructor(lineup:Lineup,settings:Settings){
     super(1,lineup)
+    this.players[1].x=machineX
     this.settings={...settings}
     this.delay=this.wait
     this.queue()
@@ -57,7 +58,7 @@ export class Practice extends Match {
     Object.assign(this.ball,{
       x:muzzleX,y,duration,drag:drag*rate,gravity:2*lift/duration**2,
       vx:(target-muzzleX)*drag*rate/-Math.expm1(-drag*time),
-      vy:(FLOOR-3-y-lift)/duration,ticks:0,skill:null,quality:'normal',
+      vy:(FLOOR-3-y-lift)/duration,ticks:0,skill:null,judgment:false,followUp:false,quality:'normal',defence:null,
       path:this.next==='smash'?smashPath(muzzleX,y,target-muzzleX,drag*time,lift,'normal'):null,
       smash:this.next==='smash',drop:this.next==='drop'
     })
@@ -77,8 +78,12 @@ export class Practice extends Match {
       this.result='回球成功'
     }else{
       this.streak=0
+      this.players[0].lastLane=0
       this.result=this.last===1?'漏接':reason
     }
+    // A fast smash can land before the lightning. Let its warning finish
+    // through reload, but discard threats from a failed return.
+    if(winner!==0)this.zones=[]
     this.reason=reason
     this.events.push('point')
     this.rally=0
@@ -87,11 +92,12 @@ export class Practice extends Match {
     this.queue()
   }
 
+  // One continuous session, including reloads. Only the human has inputs.
+  protected override canStartField(){return true}
+
   override step(inputs:Input[]){
     const loading=this.phase==='ready'
-    const {dir,jump,shot}=inputs[0]
-    super.step([{dir,jump,shot},empty()])
-    this.players[0].rage=0
+    super.step([inputs[0],empty()])
     if(loading&&(this.delay-=STEP)<=0)this.fire()
   }
 }

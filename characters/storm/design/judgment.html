@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雷霆帝君 · 神罚降临 | 范围对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 60% 10%,#192449,transparent 70%),#080e1e;color:#f6f8ff;
+  font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+main{width:min(980px,92%);margin:auto;padding:28px 0}
+header,.row,.controls,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{letter-spacing:2px;color:#aabbd3;font-size:13px}
+header strong{color:#f2d38d;font-size:16px}
+.cut{position:relative;isolation:isolate;overflow:hidden;margin:18px 0 22px;aspect-ratio:5.3;
+  --slash:polygon(0 10%,100% 0,94% 90%,0 100%);clip-path:var(--slash);background:linear-gradient(120deg,#a57a39,#fff4b4,#65dafa,#dfbd72)}
+.cut:before,.cut:after{position:absolute;content:"";clip-path:var(--slash);inset:3px 5px 3px 0;background:linear-gradient(112deg,#131a43 35%,#6b7ec0 70%,#132347 97%);z-index:-3}
+.cut:after{background:linear-gradient(100deg,#060b1d 4%,#121837eb 24%,transparent 55%);z-index:-1}
+.cut img{position:absolute;top:50%;width:100%;transform:translateY(-46%);z-index:-2;clip-path:polygon(0 4%,100% 0,100% 96%,0 100%)}
+.copy{position:absolute;left:5%;top:52%;transform:translateY(-50%) skew(-9deg);color:#ffdc94;font-weight:700;letter-spacing:.16em;font-size:clamp(12px,1.5vw,16px)}
+h1{font:900 clamp(28px,6vw,68px)/1.15 "Songti SC",serif;letter-spacing:.05em;color:#fff9e1;margin:6px 0 0;text-shadow:0 2px 12px #0b0b2a}
+h2{font-size:21px;margin:0}
+p{color:#b6c6dd;margin:5px 0 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{--tone:#75e6ff;border:1px solid #334665;border-radius:9px;overflow:hidden;background:#121e38}
+article+article{--tone:#ffd17b}
+.row{padding:12px 16px;border-bottom:1px solid #4053766b;font-size:16px}
+.row span{font-weight:600;color:var(--tone)}
+output{font-variant-numeric:tabular-nums}
+.row output{font-size:14px;color:#7febce}
+.hit output{color:#ffb699}
+.court{position:relative;aspect-ratio:2.4;isolation:isolate;overflow:hidden;
+  background:linear-gradient(#101931,#1c3556 59%,#355478 59% 60%,#12203c 60% 67%,#78a8bb 67% 68%,#135161 68%,#0a3946);
+  cursor:ew-resize;user-select:none;touch-action:none}
+.court:before{content:"";position:absolute;inset:0 0 32%;background:repeating-linear-gradient(90deg,#7894b21c 0 1px,transparent 1px calc(100% / 18))}
+.court:after{content:"";position:absolute;top:9%;height:72%;left:50%;border-left:1px dashed var(--tone);z-index:-1}
+.zone{position:absolute;width:var(--width);height:21%;top:81%;left:50%;transform:translate(-50%,-50%);border-radius:50%;
+  border:2px solid var(--tone);background:color-mix(in srgb,var(--tone) 22%,transparent);box-shadow:0 0 13px color-mix(in srgb,var(--tone) 45%,transparent),inset 0 0 16px var(--tone)}
+.zone:before,.zone:after{content:"";position:absolute;bottom:50%;height:260%;width:1px;background:linear-gradient(transparent,var(--tone))}
+.zone:before{left:-2px}.zone:after{right:-2px}
+.court img,.foot{position:absolute;left:var(--pos);bottom:19%;width:36%;transform:translate(-50%,16%) scaleX(-1);image-rendering:pixelated;pointer-events:none}
+.foot{width:10px;height:10px;background:white;border:2px solid #041929;transform:translate(-50%,50%) rotate(45deg)}
+.controls{margin:20px 0 10px;flex-wrap:wrap}
+label{font-size:16px}label output{font-size:22px;font-weight:700;color:#ffda89}
+nav{gap:6px}
+button{color:#d0def2;background:#15233e;border:1px solid #354969;border-radius:5px;font:inherit;padding:6px 14px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:#e9c07a;color:#ffe1a6}
+input{width:100%;margin:0;height:26px;accent-color:#ffce77;cursor:ew-resize}
+#result{margin-top:8px;color:#f4dca6}
+footer{border-top:1px solid #2d3951;padding-top:15px;color:#a4b5cd;font-size:14px}
+@media(max-width:680px){
+  main{padding:15px 0}.grid{grid-template-columns:1fr;gap:10px}.cut{aspect-ratio:3.4;margin:10px 0}
+  .cut img{width:118%;left:-12%}.copy{letter-spacing:0;left:3%}.row{padding:6px 12px;font-size:15px}
+  .court{aspect-ratio:2.7}.controls{margin:10px 0 4px;gap:5px}button{font-size:13px;padding:4px 8px}
+  h2{font-size:18px}p{font-size:14px;margin:4px 0 10px}header{font-size:11px;letter-spacing:1px}
+}
+</style>
+<main>
+  <header><strong>雷霆帝君　/　万雷天牢</strong>高光设计稿 · 01</header>
+  <div class="cut">
+    <img src="../assets/highlights/judgment.png" alt="雷霆帝君的眼神特写">
+    <div class="copy">雷场内首次完美扣杀<h1>神罚降临</h1></div>
+  </div>
+  <h2>这一拍，球速提高 20%，雷圈向两侧各扩 12</h2>
+  <p>两次落雷都提前 0.55 秒预警。拖动防守方，比较落雷瞬间同一站位的结果。白色菱形代表判定点。</p>
+  <div class="grid"></div>
+  <div class="controls">
+    <label for="position">距雷心 <output id="distance" for="position"></output> 单位</label>
+    <nav aria-label="示例站位">
+      <button data-x="0">雷心</button><button data-x="38">两圈之间 · 38</button><button data-x="45">刚好避开 · 45</button>
+    </nav>
+  </div>
+  <input type="range" min="-60" max="60" step="1" value="38" id="position">
+  <p id="result" aria-live="polite"></p>
+  <footer>满天威按 L 开启 8 秒雷场，每次开启只奖励一拍。中雷后磁化 5 秒，首次反向移动的前 0.3 秒减速 60%。仍可起跳、挥拍和接杀。</footer>
+</main>
+<script>
+const grid = document.querySelector('.grid')
+const slider = document.querySelector('#position')
+const presets = document.querySelectorAll('button')
+const span = 180
+const zones = [{name:'普通落雷', radius:32}, {name:'神罚降临', radius:44}]
+for (const zone of zones) {
+  const panel = document.createElement('article')
+  panel.innerHTML = '<div class="row"><span>' + zone.name + '　·　半径 ' + zone.radius + '</span><output></output></div>' +
+    '<div class="court"><div class="zone"></div><img draggable="false" alt="防守方" src="../../magician/assets/sprites/magician-idle.png"><i class="foot"></i></div>'
+  panel.style.setProperty('--width', 200 * zone.radius / span + '%')
+  grid.append(panel)
+  zone.panel = panel
+  const court = panel.querySelector('.court')
+  function drag(event) {
+    const rect = court.getBoundingClientRect()
+    setPosition(Math.round(((event.clientX - rect.left) / rect.width - .5) * span))
+  }
+  court.onpointerdown = event => {
+    court.setPointerCapture(event.pointerId)
+    drag(event)
+  }
+  court.onpointermove = event => { if (court.hasPointerCapture(event.pointerId)) drag(event) }
+}
+function setPosition(x) {
+  slider.value = x
+  const pos = slider.valueAsNumber
+  const d = Math.abs(pos)
+  slider.setAttribute('aria-valuetext',pos === 0 ? '雷心' : (pos < 0 ? '雷心左侧 ' : '雷心右侧 ') + d)
+  grid.style.setProperty('--pos', 50 + 100 * pos / span + '%')
+  document.querySelector('#distance').value = d
+  presets.forEach(button => button.setAttribute('aria-pressed', pos === Number(button.dataset.x)))
+  for (const {radius,panel} of zones) {
+    const hit = d <= radius
+    panel.classList.toggle('hit',hit)
+    panel.querySelector('output').value = hit ? '命中 · 磁化' : '已避开'
+  }
+  document.querySelector('#result').textContent = d <= zones[0].radius ? '两个雷圈都会命中。站在边界线上也算命中。' :
+    d <= zones[1].radius ? '避开了普通落雷，但仍在高光雷圈内。再向外移动 ' + (zones[1].radius + 1 - d) + ' 个整单位即可脱离。' :
+    '两个雷圈都已避开。这次高光机会已经用掉。'
+}
+slider.oninput = () => setPosition(slider.value)
+presets.forEach(button => button.onclick = () => setPosition(button.dataset.x))
+setPosition(slider.value)
+</script>
+</html>

@@ -86,11 +86,11 @@ export class Partner {
     const dir = Math.abs(distance)<2 ? 0 : Math.sign(distance)*levels[this.level].speed
     const input: Input = {dir}
     const cpu=m.players[1]
-    if(receiving&&cpu.rage===100&&!cpu.charges&&!cpu.stun)input.ultimate=true
+    if(receiving&&cpu.hero!=='engineer'&&cpu.rage===100&&!cpu.charges&&!cpu.stun)input.ultimate=true
     // A capable partner can sidestep a telegraph, then return to the shot.
     if(this.level!=='easy'){
       const warning=m.zones.find(z=>z.target===1&&z.left>0&&z.left<52)
-      if(warning && Math.abs(cpu.x-warning.x)<36 &&
+      if(warning && Math.abs(cpu.x-warning.x)<warning.radius+4 &&
         (!receiving || this.swingAt-this.elapsed>warning.left*STEP+.12)){
         input.dir=cpu.x>warning.x&&warning.x<420||warning.x<300?1:-1
       }

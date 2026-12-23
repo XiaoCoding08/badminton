@@ -1,7 +1,7 @@
 export const config={
   name:'雷霆帝君',skill:'万雷天牢',color:'#5cf5ff',
-  description:'接下来 3 次回球各随机落雷一次。<br>扣杀 0.38 秒落雷，其余 0.7 秒。跑出雷圈躲避，命中眩晕 0.45 秒。',
-  tip:'帝君下三次回球，每拍随机落雷，命中眩晕 0.45 秒。',
+  description:'对拉中开 8 秒雷场，回球锁定对手脚下。<br>首次完美扣杀提速 20% 并扩圈。0.55 秒后落雷，命中干扰换向。',
+  tip:'帝君开 8 秒雷场，首次完美扣杀提速 20% 并扩圈。中雷后 5 秒内首次换向减速 0.3 秒。',
   crop:1,thumbnailX:225,
   // Eye position and zoom in the 480 × 240 draft image.
   portrait:{x:308,y:73,zoom:3.12,title:'THUNDER PRISON',ink:'#142977'}

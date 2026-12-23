@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>奶蛙 · 跑步、平地正手与挑球</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091322;color:#f4f7fc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:22px}
+header,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:23px;margin:0}header{margin-bottom:18px}small{color:#93a7be;letter-spacing:1px}
+section{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(340px,1fr);gap:24px}
+canvas{display:block;width:100%;image-rendering:pixelated}
+#stage{border-radius:12px;background:#132940}
+aside{display:flex;flex-direction:column;justify-content:center;gap:14px}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+button,select{color:inherit;background:#192e45;font:inherit;border:1px solid transparent;border-radius:7px;cursor:pointer;padding:7px 12px}
+button:hover,select:hover{background:#28435d}
+#grid button{position:relative;padding:0;background:#13263c;aspect-ratio:1}
+#grid button::before{position:absolute;top:1px;left:3px;content:attr(data-no);font:10px monospace;color:#9fb6cb}
+#grid button.contact{background:#19464e;border-color:#59c5bd}
+#grid button[aria-current=true]{border-color:#ffda78;background:#374352;box-shadow:0 0 0 1px #ffda78}
+#state{font-variant-numeric:tabular-nums;color:#ffda78;font-weight:600}
+#play{color:#10223b;background:#ffda78;min-width:76px;font-weight:600}input{accent-color:#ffda78}
+.controls{justify-content:flex-start;gap:7px}footer{margin-top:16px;color:#9db3cc;font-size:13px}
+nav{display:flex;gap:6px}nav [aria-pressed=true]{background:#20505c;color:#a4fff3;border-color:#55bcb6}
+#grid:is(.lift,.run){grid-template-columns:repeat(4,1fr);max-width:345px}
+#time{font-variant-numeric:tabular-nums;letter-spacing:0}
+#info{margin-top:12px;color:#adbfce}#info b{color:#7fe3da}
+@media(max-width:800px){section{grid-template-columns:1fr;gap:10px}main{max-width:520px;padding:12px}aside{gap:9px}header{margin-bottom:10px}h1{font-size:19px}#grid:is(.lift,.run){grid-template-columns:repeat(6,1fr);max-width:none}button,select{padding:6px 8px}}
+</style>
+<main>
+<header><h1>奶蛙 · 右手持拍</h1><nav><button id="ground">平地正手</button><button id="lift">低手挑球</button><button id="run">持拍跑步</button></nav></header>
+<section>
+<div>
+<canvas width="448" height="340" id="stage" aria-label="动作预览"></canvas>
+<div id="info"><b id="timing"></b><div id="description"></div></div>
+</div>
+<aside>
+<header style="margin:0"><span id="state"></span><small id="time"></small></header>
+<div id="grid"></div>
+<div class="controls">
+<button id="play">暂停</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<select aria-label="速度" id="speed"><option value="1">原速</option><option value=".5" selected>半速</option><option value=".25">¼ 速</option></select>
+<button id="hit">看触球</button><button id="hold">看定势</button>
+</div></aside></section>
+<footer><span>空格播放或暂停　·　方向键逐帧　·　点选缩略图定位</span><span id="hint">青色标记触球帧，时间以触球为零点。此处不叠加残影。</span></footer>
+</main>
+<script>
+const {meta,assets}=/*DATA*/, $=id=>document.getElementById(id)
+const actions=['ground','lift','run']
+const images={},ctx=$('stage').getContext('2d'),grid=$('grid')
+let action,key,index,elapsed,last,playing=true
+function draw(c,i,x,y){
+ const s=meta.cell,n=meta.cols
+ c.drawImage(images[key],i%n*s,Math.floor(i/n)*s,s,s,x,y,s,s)
+}
+function show(i){
+ index=i
+ const f=action.frames[i]
+ if(action.loop)ctx.drawImage(images.track[i],0,0)
+ else{
+   ctx.drawImage(images.bg,0,0)
+   ctx.fillStyle='#0b585b'
+   ctx.beginPath()
+   ctx.ellipse(212+f.shift,301,46,5,0,0,Math.PI*2)
+   ctx.fill()
+ }
+ draw(ctx,i,44,19)
+ $('state').textContent=String(i+1).padStart(2,'0')+' / '+action.frames.length+'　'+f.phase
+ $('time').textContent=action.loop?({left:'左脚支撑',right:'右脚支撑',air:'腾空'})[f.support]:(f.ms>0?'+':'')+Math.round(f.ms)+' ms'
+ for(const [j,b] of [...grid.children].entries())b.setAttribute('aria-current',j===i)
+}
+function play(on){
+ playing=on
+ last=performance.now()
+ $('play').textContent=on?'暂停':'播放'
+}
+function seek(i){
+ play(false)
+ elapsed=0
+ show((i+action.frames.length)%action.frames.length)
+}
+function choose(id){
+ key=id
+ action=meta[key]
+ for(const k of actions)$(k).setAttribute('aria-pressed',k===key)
+ grid.className=key
+ grid.replaceChildren()
+ action.frames.forEach((f,i)=>{
+   const button=document.createElement('button'),c=document.createElement('canvas')
+   button.dataset.no=f.frame
+   button.title='第 '+f.frame+' 帧 · '+f.phase
+   button.setAttribute('aria-label',button.title)
+   if(action.loop?i%8===1:f.frame===action.contact)button.className='contact'
+   c.width=c.height=336
+   draw(c.getContext('2d'),i,0,0)
+   button.append(c)
+   button.onclick=()=>seek(i)
+   grid.append(button)
+ })
+ $('hit').textContent=action.loop?'右脚着地':'看触球'
+ $('hold').textContent=action.loop?'左脚着地':'看定势'
+ $('hint').textContent=action.loop?'青色标记落脚帧。场地线随步幅移动。':'青色标记触球帧，时间以触球为零点。此处不叠加残影。'
+ if(action.loop){
+   $('timing').textContent='每步 8 帧　·　一个循环 '+action.stride+' 个场地单位'
+   $('description').textContent='右脚前伸时左臂前摆，左脚前伸时右手带拍。落地后屈膝承重，脚跟抬起，前脚掌蹬地。'
+ }else{
+   $('timing').textContent='第 '+action.contact+' 帧触球　·　第 '+action.hold+' 帧定势 '+Math.round(action.frames[action.hold-1].durationMs)+' ms'
+   $('description').textContent=id==='ground'?'后脚蹬地，转髋带肩。高点击球后，右手顺势收到身体左侧，再慢慢回正。':'右脚跨出，重心下沉。右臂伸展挑起，触球后继续向前上方送拍，再随转体向左上方收。'
+ }
+ elapsed=0
+ show(0)
+ play(true)
+}
+function loop(now){
+ if(playing){
+   elapsed+=Math.min(100,Math.max(0,now-last))*Number($('speed').value)
+   const frames=action.frames
+   while(true){
+     const duration=frames[index].durationMs+(!action.loop&&(index===0||index===frames.length-1)?250:0)
+     if(elapsed<duration)break
+     elapsed-=duration
+     show((index+1)%frames.length)
+   }
+ }
+ last=now
+ requestAnimationFrame(loop)
+}
+async function load(src){
+ const im=new Image()
+ im.src='data:image/png;base64,'+src
+ await im.decode()
+ return im
+}
+Promise.all(Object.entries(assets).map(async ([key,src])=>{
+ images[key]=Array.isArray(src)?await Promise.all(src.map(load)):await load(src)
+})).then(()=>{
+ for(const id of actions)$(id).onclick=()=>choose(id)
+ $('prev').onclick=()=>seek(index-1)
+ $('next').onclick=()=>seek(index+1)
+ $('play').onclick=()=>play(!playing)
+ $('hit').onclick=()=>seek(action.loop?1:action.contact-1)
+ $('hold').onclick=()=>seek(action.loop?9:action.hold-1)
+ document.addEventListener('keydown',e=>{
+   if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return
+   const id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code]
+   if(id){e.preventDefault();$(id).click()}
+ })
+ const initial=location.hash.slice(1)
+ choose(actions.includes(initial)?initial:'ground')
+ requestAnimationFrame(loop)
+})
+</script>
+</html>

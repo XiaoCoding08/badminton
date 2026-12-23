@@ -44,7 +44,7 @@ try{
     const body=html.split('<body id="'+id+'">')[1]?.split('</body>')[0]
     if(!body?.startsWith('{'))throw Error(body?.slice(0,500)??'Could not render '+id)
     const {files,anchors,board}=JSON.parse(body)
-    outputs.set('motion/'+id+'-scale.png',Buffer.from(board,'base64'))
+    outputs.set('previews/characters/'+id+'-scale.png',Buffer.from(board,'base64'))
     mkdirSync(out,{recursive:true})
     for(const [name,data] of Object.entries(files)){
       outputs.set(out+id+'-'+name+'.png',Buffer.from(data,'base64'))
@@ -55,6 +55,6 @@ try{
     console.log(id,Object.keys(files).join(', '))
   }
   // No partial refresh if any sheet fails validation.
-  mkdirSync('motion',{recursive:true})
+  mkdirSync('previews/characters',{recursive:true})
   for(const [path,data] of outputs)writeFileSync(path,data)
 }finally{rmSync(temp,{recursive:true,force:true,maxRetries:3})}

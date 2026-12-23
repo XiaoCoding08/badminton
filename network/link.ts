@@ -34,7 +34,7 @@ export class Link{
     const url=new URL('/play',origin)
     url.protocol=url.protocol==='https:'?'wss:':'ws:'
     let ws:WebSocket
-    try{ws=this.ws=new WebSocket(url,'shuttle-v4')}catch{return this.fail('浏览器未能连接对战服务器。')}
+    try{ws=this.ws=new WebSocket(url,'shuttle-v7')}catch{return this.fail('浏览器未能连接对战服务器。')}
     this.timeout=setTimeout(()=>this.fail('服务器没有响应，请检查网络和端口。'),10000)
     ws.onopen=()=>this.write(pin?{type:'join',pin}:{type:'create'})
     ws.onmessage=e=>this.receive(e.data)

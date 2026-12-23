@@ -112,7 +112,12 @@ function delayedSmash({attacker=1,hero='storm',jump=75,powered=false,jitter=fals
   }
   const peers=[0,1].map(side=>new OnlineMatch(side,1-attacker,send,[hero,hero],0))
   peers[1].rtt=90
-  if(powered)for(const peer of peers)peer.state.players[attacker].charges=1
+  if(powered)for(const peer of peers){
+    const p=peer.state.players[attacker]
+    if(hero==='storm')Object.assign(p,{field:600,judgmentReady:true})
+    else if(hero==='engineer')p.rage=100
+    else p.charges=1
+  }
   for(now=0;now<250;now++){
     for(const {at,to,packet} of queue)if(at===now)peers[to].receive(packet)
     for(const peer of peers){
@@ -249,7 +254,7 @@ test('full-court stop freezes both players, flight and ability timers while both
   const world=m=>structuredClone([m.players,m.zones,m.ball,m.rally,m.pending])
   for(const {state:m} of [host,guest]){
     m.players[1].rage=100
-    m.zones.push({target:1,x:360,left:40,id:1})
+    m.zones.push({target:1,x:360,left:40,id:1,radius:32})
   }
   guest.step({dir:-1})
   const atContact=world(host.step(hit))
@@ -268,10 +273,10 @@ test('full-court stop freezes both players, flight and ability timers while both
     assert.equal(m.ball.ticks,1)
     assert.ok(m.players.every(p=>p.height>0))
     assert.equal(m.players[1].run,-1)
-    assert.equal(m.players[1].charges,3)
+    assert.ok(m.players[1].field>0)
     assert.equal(m.players[1].shot,'drop')
     assert.equal(m.zones[0].left,38)
-    assert.equal(m.events.filter(e=>e==='awaken').length,1)
+    assert.equal(m.events.filter(e=>e==='field').length,1)
   }
 })
 
@@ -299,6 +304,7 @@ test('every defence tick after release agrees with uninterrupted physics, includ
     }
     const result=m=>m.rally===3?m.ball.quality:m.reason
     assert.equal(result(host.state),result(ref),'jump '+jump+' '+shot+' at '+press)
+    assert.equal(host.state.ball.defence,ref.ball.defence)
     assert.equal(host.state.rally,ref.rally)
     outcomes.add(result(ref))
   }

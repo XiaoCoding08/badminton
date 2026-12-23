@@ -1,7 +1,6 @@
 # Dependencies and build output
 node_modules/
 dist/
-socket/out/
 server/out/
 coverage/
 *.log
@@ -9,6 +8,12 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+
+# Local previews, experiments and archived workspaces
+/.codex-attachments/
+/previews/
+/experiments/
+/archive/
 
 # Local configuration, credentials and private test data
 .local-only/
@@ -23,43 +28,13 @@ coverage/
 *.local
 .npmrc
 
-# Previous builds, deployment workspaces and network experiments
+# Original audio, distribution packages and older local workspaces
 /sites/
 /mac/
 /music/
 /WebRTC*
 /*.zip
-/联机说明.txt
-/PLAN.md
-/NETWORK.md
-/client/peer.ts
-/client/ipv4.ts
-/client/signaling.ts
-/client/title.ts
-/tests/signaling.test.mjs
-/socket/artwork-update.*
-
-# Motion studies and source renders are kept locally.
-/motion/*.mp4
-/motion/*.gif
-/motion/*.md
-/motion/*.png
-
-# Unused art from earlier iterations
-/client/assets/engineer-drive.webp
-/client/assets/engineer-palm.webp
-/client/assets/magician-costume.webp
-/client/assets/magician-finish.webp
-/client/assets/magician-heads.webp
-/client/assets/magician-jump.webp
-/client/assets/magician-limbs.webp
-/client/assets/magician-poster.webp
-/client/assets/magician-prepare.webp
-/client/assets/magician-torsos.webp
-/client/assets/magician-windup.webp
-/client/assets/roster.webp
-/client/assets/storm.webp
-/client/assets/ultimate.webp
+/socket/
 
 # Full resolution working drawings, alongside the tracked sprite sources.
 /characters/*/assets/drafts/originals/

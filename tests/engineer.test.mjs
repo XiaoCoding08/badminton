@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,FLOOR,empty,STEP,KNOCK,SLOW,RUN_SPEED,GAME_SPEED} from '../core/match.ts'
+import {Match,FLOOR,empty,STEP,KNOCK,SLOW,RUN_SPEED,GAME_SPEED,CUT_IN_TICKS} from '../core/match.ts'
 import {OnlineMatch} from '../network/online.ts'
 import {Practice} from '../core/practice.ts'
 import {Footwork} from '../client/footwork.ts'
@@ -63,33 +63,134 @@ function receive(m,i,shot='clear',lift=50,ahead=18,height=53){
   play(m,i,{dir:0,shot})
   assert.equal(m.last,i)
 }
-test('three mechanical smashes only, even across rallies and mixed shots',()=>{
-  const m=new Match(0,lineup)
-  const p=m.players[0]
+test('only a clean smash spends a full meter, before earning this shot’s points',()=>{
+  const m=new Match(0,lineup),p=m.players[0]
   p.rage=100
   play(m,0,{...hit,ultimate:true})
-  assert.equal(m.rally,1)
   assert.equal(m.ball.skill,null)
+  assert.equal(p.cutIn,0)
   play(m,0,hit)
   for(let i=0;i<34;i++)m.step(idle)
-  for(const args of [['clear',0],['drop',42],['clear',45,-12]]){
+  for(const args of [['clear',0],['drop',42],['clear',45,-12],['clear',12]]){
     receive(m,0,...args)
     assert.equal(m.ball.skill,null)
-    assert.equal(p.charges,3)
+    assert.equal(p.rage,100)
+    assert.equal(p.charges,0)
   }
-  for(let n=0;n<4;n++){
-    receive(m,0)
-    assert.equal(m.ball.skill,n<3?'engineer':null)
-    assert.equal(m.players[0].charges,Math.max(0,2-n))
-    for(let i=0;i<400&&m.phase!=='ready';i++)m.step(idle)
-    assert.equal(m.phase,'ready')
-    assert.equal(m.players[0].charges,Math.max(0,2-n))
+  p.rage=97
+  receive(m,0)
+  assert.equal(p.rage,100)
+  assert.equal(m.ball.skill,null)
+  receive(m,0)
+  assert.equal(m.ball.skill,'engineer')
+  assert.equal(p.rage,10)
+  assert.equal(p.pursuit,false)
+  assert.equal(p.cutIn,0)
+  while(m.phase==='play')m.step(idle)
+  assert.equal(p.pursuit,false)
+  assert.equal(p.rage,18)
+})
+
+test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
+  for(const i of [0,1]){
+    const m=new Match(i,lineup),p=m.players[i],q=m.players[1-i]
+    p.rage=100
+    receive(m,i)
+    assert.equal(p.pursuit,false)
+    receive(m,1-i,'clear',0,17,37)
+    assert.equal(p.pursuit,true)
+    const plain=Object.assign(new Match(),structuredClone(m))
+    plain.players[i].pursuit=false
+    receive(plain,i)
+    receive(m,i)
+    assert.equal(m.ball.followUp,true)
+    assert.equal(m.ball.skill,'engineer')
+    assert.equal(p.rage,20)
+    assert.equal(p.pursuit,false)
+    assert.equal(p.cutIn,CUT_IN_TICKS)
+    assert.equal(m.events.filter(e=>e==='awaken').length,1)
+    assert.ok(Math.abs(plain.ball.duration/m.ball.duration-1.3)<1e-8)
+    assert.ok(Math.abs(m.ball.vx/plain.ball.vx-1.3)<1e-8)
+    receive(m,1-i,'drop',0,18,35)
+    assert.equal(m.ball.quality,'weak')
+    assert.equal(m.ball.defence,'drop')
+    assert.equal(m.ball.drop,false)
+    assert.equal(q.knock,KNOCK)
+    assert.equal(p.pursuit,false)
+    receive(m,i)
+    assert.equal(m.ball.skill,null)
+    assert.equal(m.ball.followUp,false)
+    assert.ok(!m.events.includes('awaken'))
   }
 })
+
+test('only the first return after a cannon widens the perfect contact window on both sides',()=>{
+  for(const i of [0,1]){
+    const m=new Match(i,lineup),p=m.players[i]
+    function grade(jump,ahead,height){
+      p.height=jump
+      m.ball.x=p.x+p.facing*ahead
+      return m.smashContact(p,FLOOR-jump-height)
+    }
+    p.rage=100
+    const edges=[[44,18,50],[48,3,50],[48,35,50],[48,18,40],[48,18,65]]
+    for(const args of edges)assert.equal(grade(...args),'clean')
+    receive(m,i,'clear',45,34,41)
+    assert.equal(m.ball.quality,'normal')
+    assert.equal(m.ball.skill,'engineer')
+    receive(m,1-i,'clear',0,17,37)
+    for(const args of edges)assert.equal(grade(...args),'perfect')
+    for(const args of [[43,18,50],[48,2,50],[48,36,50],[48,18,39],[48,18,66]])
+      assert.equal(grade(...args),'clean')
+    assert.equal(grade(44,18,37),'low')
+    assert.equal(grade(48,-1,50),'edge')
+    receive(m,i,'clear',45,34,41)
+    assert.equal(m.ball.followUp,true)
+    assert.equal(m.ball.quality,'perfect')
+    for(const args of edges)assert.equal(grade(...args),'clean')
+  }
+})
+
+test('pursuit helps a slightly early contact without rewarding the full jump buffer',()=>{
+  const m=new Match(0,lineup)
+  m.players[1].rage=100
+  for(let t=0;t<=109;t++)m.step([t===0?hit:empty(),{dir:0,jump:t===75,shot:t===109?'clear':undefined}])
+  for(let t=1;t<=32;t++)m.step([t===32?hit:empty(),empty()])
+  while(m.rally===2 && m.phase==='play')m.step(idle)
+  assert.ok(m.players[1].pursuit)
+  for(const [at,perfect] of [[109,false],[118,false],[119,true],[121,true],[122,true],[130,true],[131,false]]){
+    const trial=Object.assign(new Match(),structuredClone(m))
+    for(let t=1;t<=145 && trial.rally===3;t++){
+      trial.step([empty(),{dir:t>=20&&t<70?1:0,jump:t===90,shot:t===at?'clear':undefined}])
+    }
+    assert.equal(trial.rally,4)
+    assert.equal(trial.ball.followUp,perfect,'press at '+at)
+  }
+})
+
+test('returning with a drop, clear or non-perfect smash ends pursuit, as does a lost point',()=>{
+  for(const args of [['drop',0],['clear',0],['clear',36],['clear',12],null]){
+    const m=new Match(0,lineup),p=m.players[0]
+    p.rage=100
+    receive(m,0)
+    receive(m,1,'drop',0,17,32)
+    assert.ok(p.pursuit)
+    if(args){
+      receive(m,0,...args)
+      assert.equal(m.ball.skill,null)
+      assert.equal(p.cutIn,0)
+    }else{
+      while(m.phase==='play')m.step(idle)
+      assert.equal(m.phase,'point')
+    }
+    assert.equal(p.pursuit,false)
+  }
+})
+
 test('both directions get a 20% speed boost with the same arc and landing depth',()=>{
-  for(const side of [0,1])for(const lift of [50,36,12]){
+  for(const side of [0,1])for(const lift of [50,36]){
     const a=new Match(0,lineup),b=new Match(0,lineup)
-    b.players[side].charges=1
+    b.players[side].rage=100
     for(const m of [a,b])receive(m,side,'clear',lift)
     assert.equal(b.ball.skill,'engineer')
     for(const key of ['vx','vy','drag','gravity','duration']){
@@ -104,7 +205,7 @@ test('both directions get a 20% speed boost with the same arc and landing depth'
 test('knockback starts on a successful return, slows without locking, continues in cut-ins and respects lines',()=>{
   for(const i of [0,1]){
     const m=new Match(0,lineup),p=m.players[i]
-    m.players[1-i].charges=1
+    m.players[1-i].rage=100
     receive(m,1-i)
     assert.equal(p.slow,0)
     for(let n=0;n<90&&m.last!==i;n++){
@@ -149,7 +250,7 @@ test('a guest replays the mechanical smash and knockback without a second charge
   let tick=0
   const packets=[],send=pkt=>packets.push({at:tick+4,pkt:structuredClone(pkt)})
   const host=new OnlineMatch(0,0,send,lineup),guest=new OnlineMatch(1,0,send,lineup)
-  for(const peer of [host,guest])peer.state.players[1].charges=3
+  for(const peer of [host,guest])peer.state.players[1].rage=100
   const seen=new Set(),history=new Map()
   for(tick=0;tick<270;tick++){
     for(const {pkt} of packets.filter(p=>p.at===tick)){
@@ -164,11 +265,43 @@ test('a guest replays the mechanical smash and knockback without a second charge
     for(const p of [host,guest])if(p.state.players[0].knock)seen.add(p.side)
   }
   assert.equal(seen.size,2)
-  assert.equal(host.state.players[1].charges,2)
+  assert.equal(host.state.players[1].rage,10)
+  assert.equal(host.state.players[1].pursuit,true)
   // The guest renders several ticks behind the host at this latency.
   assert.ok(guest.state.players[0].slow>0)
   assert.deepEqual(history.get(guest.tick),guest.state.players)
   assert.equal(host.state.players[0].x,guest.state.players[0].x)
+})
+test('both peers see exactly one free cannon after a deep return despite delayed duplicate packets',()=>{
+  for(const attacker of [0,1]){
+    let tick=0
+    const queue=[],seen=[0,0],history=new Map()
+    const send=packet=>queue.push({at:tick+4,packet:structuredClone(packet)})
+    const peers=[0,1].map(i=>new OnlineMatch(i,1-attacker,send,lineup,0))
+    for(const peer of peers)peer.state.players[attacker].rage=100
+    for(tick=0;tick<315;tick++){
+      for(const {at,packet} of queue)if(at===tick){
+        const receiver=peers[packet.type==='state'?1:0]
+        receiver.receive(packet)
+        receiver.receive(packet)
+      }
+      for(const peer of peers){
+        // Backpedal after the defender lifts the first cannon. Jump a second time.
+        const attack={dir:tick>=177&&tick<226?(attacker?1:-1):0,
+          shot:tick===109||tick===284?'clear':undefined,jump:tick===75||tick===246}
+        const m=peer.step(peer.side===attacker?attack:tick===0||tick===153?hit:empty())
+        if(m.events.includes('awaken')){
+          seen[peer.side]++
+          assert.equal(m.rally,4)
+          assert.equal(m.ball.followUp,true)
+          assert.equal(m.players[attacker].rage,20)
+        }
+        if(!peer.side)history.set(peer.tick,structuredClone(m.players))
+      }
+    }
+    assert.deepEqual(seen,[1,1])
+    assert.deepEqual(history.get(peers[1].tick),peers[1].state.players)
+  }
 })
 test('sprite export catches a small takeoff and an isolated bad frame without penalising crouches',()=>{
   const areas={idle:[11735],run:Array(16).fill(10900),smash:Array(36).fill(11000)}
@@ -367,7 +500,7 @@ test('a buffered smash defence stays low until contact on either side',()=>{
 test('holding forward can soften the push without cancelling it, then recover before the slow ends',()=>{
   for(const side of [0,1]){
     const m=new Match(0,lineup),p=m.players[side]
-    m.players[1-side].charges=1
+    m.players[1-side].rage=100
     receive(m,1-side)
     receive(m,side,'clear',0,17,37)
     const x=p.x
