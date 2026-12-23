@@ -18,17 +18,15 @@ LIMIT = 64 * 1024 * 1024
 
 
 def head(branch):
-    ref = 'refs/heads/' + branch
-    env = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null',
-               GIT_TERMINAL_PROMPT='0', GIT_ASKPASS='/bin/false')
-    output = subprocess.check_output([
-        'git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
-        '-c', 'http.version=HTTP/1.1', 'ls-remote', '--exit-code', '--refs',
-        ORIGIN + '.git', ref], env=env, timeout=35, text=True)
-    sha, remote = output.split()
-    if remote != ref or not re.fullmatch('[a-f0-9]{40}', sha):
-        raise ValueError('GitHub 返回的版本号无效')
-    return sha
+    ref = f'refs/heads/{branch}'
+    data = json.loads(fetch(f'https://api.github.com/repos/{REPO}/git/ref/heads/{branch}'))
+    obj = data.get('object') if isinstance(data, dict) else None
+    if (not isinstance(obj, dict) or data.get('ref') != ref
+            or obj.get('type') != 'commit'
+            or not isinstance(obj.get('sha'), str)
+            or not re.fullmatch(r'[a-f0-9]{40}', obj['sha'])):
+        raise ValueError('GitHub returned invalid branch ref')
+    return obj['sha']
 
 
 def fetch(url, dest=None):
@@ -101,6 +99,14 @@ def read(path):
 
 
 def sync(branch, root, live, check=False):
+    # Keep anonymous API requests below the shared hourly limit.
+    if not check:
+        poll = root / 'actions-head-poll'
+        if poll.exists():
+            age = time.time() - poll.stat().st_mtime
+            if 0 <= age < 600:
+                return
+        poll.touch()
     sha = head(branch)
     ready = root / 'ready'
     releases = root / 'releases'
