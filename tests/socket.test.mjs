@@ -79,7 +79,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v3',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v4',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -93,6 +93,13 @@ test('a stale client from the time-stop version cannot join a new match',async t
 test('clients without the asset readiness handshake cannot join',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v2',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without synchronized contact pauses cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v3',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
