@@ -14,6 +14,7 @@ export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
 
 export class Selection {
+  private portraitsReady=false
   private mode:Mode='solo'
   private side:Side=0
   // Index 0 is always the local player's screen position, even for the guest.
@@ -24,7 +25,7 @@ export class Selection {
 
   constructor(private done:(picks:[Choice,Choice],full:boolean)=>void,
     private preview:(choice:Choice|null)=>void,private lock:(choice:Choice)=>void,
-    back:()=>void,private sound:()=>void){
+    private warm:(hero:Hero)=>void,back:()=>void,private sound:()=>void){
     el('#pickBack').onclick=back
     sides.forEach(i=>buttons[i].onclick=()=>this.confirm(i))
     for(const choice of choices){
@@ -56,6 +57,11 @@ export class Selection {
       const x=heroes[hero].thumbnailX
       thumb.drawImage(base.canvas,x,55,700,360,0,0,420,216)
     })
+    this.portraitsReady=true
+    if(this.visible){
+      if(this.mode==='online'&&this.locked[1]&&this.choices[1])this.warm(this.choices[1].hero)
+      this.render()
+    }
   }
   private get active():Side{return this.mode==='duo'&&this.locked[0]?1:0}
   show(mode:Mode,side:Side=0){
@@ -77,6 +83,7 @@ export class Selection {
   hide(){screen.hidden=true}
   remote(choice:Choice|null,locked:boolean){
     if(this.mode!=='online'||this.locked[1])return
+    if(locked&&choice&&this.portraitsReady)this.warm(choice.hero)
     this.choices[1]=choice
     this.locked[1]=locked
     this.render()
@@ -96,6 +103,7 @@ export class Selection {
     this.sound()
     this.locked[i]=true
     this.render()
+    if(this.mode==='online'||this.mode==='duo')this.warm(choice.hero)
     if(this.mode==='online')return this.lock(choice)
     const [left,right]=this.choices
     if(left&&right&&this.locked.every(Boolean))this.done([left,right],this.mode!=='practice'&&full.checked)
@@ -126,8 +134,8 @@ export class Selection {
       status.textContent=who+' · '+(locked?'已锁定':choice?'预选中':'选人中')
       status.parentElement!.classList.toggle('locked',locked)
       const button=buttons[i]
-      button.disabled=!mine||locked
-      button.textContent=locked?'✓ 准备就绪':!mine?'等待锁定':!choice?'重新预选':this.mode==='practice'?'开始练习':'锁定角色'
+      button.disabled=!this.portraitsReady||!mine||locked
+      button.textContent=locked?'✓ 已锁定':!mine?'等待锁定':!choice?'重新预选':this.mode==='practice'?'开始练习':'锁定角色'
       el(i?'#rightKeys':'#leftKeys').textContent=!mine?
         (this.mode==='solo'?'自动准备':locked?'等你锁定后开赛':'双方锁定后开赛'):locked?'等待对方锁定':
         i?'← → 切换　O 确认　P 取消':'A D 切换　J 确认　K 取消'
@@ -138,7 +146,7 @@ export class Selection {
     el('.skillBar strong').textContent=heroes[hero].skill
     el('#skillText').innerHTML=heroes[hero].description
     this.tiles.forEach((tile,index)=>{
-      tile.disabled=this.locked[this.active]
+      tile.disabled=!this.portraitsReady||this.locked[this.active]
       tile.setAttribute('aria-pressed',String(indexOf(this.choices[this.active])===index))
       const cursors=tile.querySelectorAll('i')
       for(const i of sides){
@@ -149,6 +157,7 @@ export class Selection {
     })
   }
   key(e:KeyboardEvent){
+    if(!this.portraitsReady)return
     if(e.code==='Enter'&&e.target instanceof HTMLButtonElement&&!el('#portraits').contains(e.target))return
     const duo=this.mode==='duo'
     const i:Side=duo&&['ArrowLeft','ArrowRight','KeyO','KeyP'].includes(e.code)?1:0

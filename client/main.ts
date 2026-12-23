@@ -1,4 +1,4 @@
-import {loadArtwork} from './artwork'
+import {cover,Downloads} from './artwork'
 import {Room} from './room'
 import {playStrike,playThunder} from './racketAudio'
 import Phaser from 'phaser'
@@ -93,11 +93,8 @@ function beep(hz:number,duration:number,delay=0,end=hz){
 }
 court.playEffect=(e,impact,caster)=>{
   if(impact){
-    if(!muted&&audio)playStrike(audio,impact.kind,impact.x,impact.palm)
-    if(impact.overdrive){
-      beep(172,.25,0,48)
-      beep(810,.08,.015,190)
-    }
+    const machine=court.practice&&impact.kind==='serve'
+    if(!muted&&audio)playStrike(audio,impact.kind,impact.x,impact.palm&&!machine,impact.overdrive)
     if(impact.recoil)beep(128,.17,0,44)
     if(court.practice||e!=='win'&&e!=='point')return
   }
@@ -137,13 +134,21 @@ let dialog='',first:0|1=0
 const music=el('#bgm') as HTMLAudioElement
 music.volume=.22
 let musicEnabled=true
+try{musicEnabled=localStorage.getItem('shuttle.music')!=='off'}catch{}
+function musicButton(){
+  toggle('#music',!musicEnabled,musicEnabled?'关闭背景音乐 · Arcade Run':'播放背景音乐 · Arcade Run')
+  el('#music').setAttribute('aria-pressed',String(musicEnabled))
+}
+musicButton()
+let musicRequested=false
 let interacted=false
 function syncMusic(){
   if(!musicEnabled || document.hidden || ['pause','reset','switch','away'].includes(dialog)){
     music.pause()
     return
   }
-  if(interacted && music.paused){
+  // Leave bandwidth to the fighters until the first match, unless explicitly requested.
+  if(interacted && music.paused && (!court.atMenu||musicRequested)){
     void music.play().catch((error:DOMException)=>{
       if(error.name==='AbortError')return
       // A blocked play() is retried on the next user gesture.
@@ -157,8 +162,9 @@ function startMusic(){
 }
 el('#music').onclick=()=>{
   musicEnabled=!musicEnabled
-  toggle('#music',!musicEnabled,musicEnabled?'关闭背景音乐 · Arcade Run':'播放背景音乐 · Arcade Run')
-  el('#music').setAttribute('aria-pressed',String(musicEnabled))
+  musicRequested=musicEnabled
+  try{localStorage.setItem('shuttle.music',musicEnabled?'on':'off')}catch{}
+  musicButton()
   startMusic()
 }
 document.addEventListener('click',e=>{
@@ -169,16 +175,23 @@ const down=new Set<string>()
 function startLocal(){
   court.restart(first,mode==='solo'?difficulty:null,mode==='practice'?drill:undefined)
 }
+let downloads:Downloads|undefined
+function matchAssets(){
+  return downloads??=new Downloads()
+}
 const selection=new Selection(([one,two],full)=>{
-  court.fullRage=full
-  court.lineup=[one.hero,two.hero]
-  endSelection()
-  startLocal()
-  syncMode()
-},choice=>room.preview(choice),choice=>room.lock(choice),()=>switchMode(mode==='online'?previous:'home'),()=>{
-  unlock()
-  beep(850,.1)
-})
+  matchAssets().fighters(mode==='practice'?[one.hero]:[one.hero,two.hero],()=>{
+    court.fullRage=full
+    court.lineup=[one.hero,two.hero]
+    endSelection()
+    startLocal()
+    syncMode()
+  })
+},choice=>room.preview(choice),choice=>room.lock(choice),hero=>matchAssets().fighters([hero]),
+  ()=>switchMode(mode==='online'?previous:'home'),()=>{
+    unlock()
+    beep(850,.1)
+  })
 function showMenu(){
   court.online=null
   court.setMenu(true)
@@ -194,17 +207,26 @@ function beginSelection(side:0|1=0){
   document.title='羽球对决 · 选择角色'
 }
 function hideSelection(){
+  downloads?.cancel()
+  downloads=undefined
   selection.hide()
   main.classList.remove('picking')
 }
 function endSelection(){
   hideSelection()
   court.setMenu(false)
+  syncMusic()
   main.classList.remove('home')
   release()
 }
 const room=new Room({
   select:beginSelection,
+  prepare:(lineup,ready)=>matchAssets().fighters(lineup,()=>{
+    const status=el('#assetStatus')
+    status.textContent='已就绪，等待好友加载…'
+    status.hidden=false
+    ready()
+  }),
   picked:(choice,locked)=>selection.remote(choice,locked),
   lobby(){
     hideSelection()
@@ -498,13 +520,13 @@ window.addEventListener('blur',()=>{
 })
 async function boot(){
   const status=el('#loading')
-  await loadArtwork(status)
-  selection.preparePortraits()
-  status.textContent='正在加载球场…'
+  const sceneReady=new Promise<void>(resolve=>{court.ready=resolve})
   new Phaser.Game({
     type:Phaser.CANVAS,width:480*DETAIL,height:252*DETAIL,parent:'court',pixelArt:true,
-    scene:[court],audio:{noAudio:true},input:{keyboard:false,touch:false,mouse:false},
-    loader:{maxParallelDownloads:4,maxRetries:3},banner:false
+    scene:[court],audio:{noAudio:true},input:{keyboard:false,touch:false,mouse:false},banner:false
   })
+  await Promise.all([cover(status),sceneReady])
+  status.hidden=true
+  new Downloads().portraits(()=>selection.preparePortraits())
 }
 void boot()

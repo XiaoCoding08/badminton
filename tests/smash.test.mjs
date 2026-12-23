@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Match, NET, empty } from '../core/match.ts'
+import { Match, FLOOR, NET, TAPE, STEP, empty } from '../core/match.ts'
+import {smashPath,smashSample} from '../core/smash.ts'
 import { OnlineMatch } from '../network/online.ts'
 
 function attack(shot, side=1, jumpAt=75) {
@@ -190,5 +191,94 @@ test('a full-stretch running save floats up while a balanced drop stays short',(
     m.step([empty(),{dir:run,shot:'drop'}])
     assert.equal(m.ball.quality,run?'weak':'normal')
     assert.equal(m.ball.drop,!run)
+  }
+})
+
+test('smashes remove 60% or 80% of the bow at equal horizontal progress, on either side',()=>{
+  for(const side of [0,1])for(const [jump,depth,lift,keep] of [[84,159,60,.4],[75,142,34,.2]]){
+    const m=attack('clear',side,jump),b=m.ball
+    const {x,y,duration}=b, distance=NET+m.players[side].facing*depth-x
+    const drop=FLOOR-3-y
+    const initialAngle=Math.atan2(b.vy,Math.abs(b.vx))*180/Math.PI
+    assert.ok(Math.abs(initialAngle-(jump===84?13.57:18.15))<.01)
+    while(m.phase==='play'&&b.ticks<100){
+      const u=b.ticks*STEP/duration
+      const line=y+drop*(b.x-x)/distance
+      const old=y+drop*u-lift*u*(1-u)
+      assert.ok(Math.abs((line-b.y)-keep*(line-old))<1e-8)
+      m.step([empty(),empty()])
+    }
+    assert.equal(b.ticks,Math.ceil(duration/STEP))
+    assert.ok(Math.abs(b.x-x-distance)<.01)
+    assert.equal(m.reason,'落地')
+  }
+})
+
+test('deep smashes retain the tape margin when the direct line would hit the net',()=>{
+  for(const dir of [1,-1]){
+    const start=NET-dir*180,distance=dir*(180+142),decay=1.48
+    const path=smashPath(start,110,distance,decay,34,'perfect')
+    const u=-Math.log1p(Math.expm1(-decay)*(NET-start)/distance)/decay
+    assert.ok(path.reduction>0&&path.reduction<.8)
+    assert.ok(Math.abs(smashSample(path,decay,1,68,u).y-(TAPE-10))<1e-8)
+  }
+})
+
+test('defence windows and precise blocks agree with the previous flight, without snapping on return',()=>{
+  for(const side of [0,1])for(const jump of [75,84]){
+    const seed=attack('clear',side,jump)
+    for(const position of [85,115,165])for(const shot of ['drop','clear']){
+      for(let tick=1;tick<=82;tick++){
+        const pair=[0,1].map(()=>Object.assign(new Match(),structuredClone(seed)))
+        const old=pair[0].ball
+        old.path=null
+        old.vy=(FLOOR-3-old.y-old.gravity*old.duration**2/2)/old.duration
+        const outcomes=pair.map((m,index)=>{
+          m.players[1-side].x=side?position:2*NET-position
+          for(let i=1;i<=90&&m.phase==='play'&&m.rally===2;i++){
+            const input=[empty(),empty()]
+            if(i===tick)input[1-side].shot=shot
+            const b=m.ball
+            const next=index?smashSample(b.path,b.drag,b.duration,b.gravity,i*STEP):null
+            m.step(input)
+            if(m.rally===3){
+              if(next)assert.ok(Math.abs(m.ball.y-next.y)<1e-8)
+              assert.equal(m.ball.path,null)
+              return [i,m.ball.quality,m.ball.drop,m.players[1-side].rage]
+            }
+          }
+          return m.reason
+        })
+        assert.deepEqual(outcomes[1],outcomes[0])
+      }
+    }
+  }
+})
+
+test('guest replay matches each authoritative smash position after delayed, duplicated packets',()=>{
+  for(const jump of [75,84]){
+    let step=0,compared=0
+    const queue=[],seen=new Map(),lineup=['storm','engineer']
+    const send=packet=>queue.push({at:step+4,packet:JSON.parse(JSON.stringify(packet))})
+    const host=new OnlineMatch(0,0,send,lineup,5),guest=new OnlineMatch(1,0,send,lineup,5)
+    for(const peer of [host,guest])peer.state.players[1].charges=1
+    for(;step<230;step++){
+      for(const {at,packet} of queue)if(at===step){
+        const peer=packet.type==='state'?guest:host
+        peer.receive(packet)
+        peer.receive(packet)
+      }
+      guest.step({dir:0,jump:step===jump,shot:step===109?'clear':undefined})
+      host.step({dir:0,shot:step===0?'clear':undefined})
+      const b=host.state.ball
+      if(b.path)seen.set(b.ticks,structuredClone(b))
+      const g=guest.state.ball
+      if(g.path&&seen.has(g.ticks)&&!guest.state.pending&&guest.state.phase==='play'){
+        assert.deepEqual(g,seen.get(g.ticks))
+        compared++
+      }
+    }
+    assert.ok(compared>35)
+    assert.deepEqual(guest.state.players.map(p=>p.points),host.state.players.map(p=>p.points))
   }
 })

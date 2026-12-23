@@ -1,3 +1,4 @@
+import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
 import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY} from './constants.ts'
 import {tickStorm,type Zone} from '../characters/storm/skill.ts'
@@ -29,7 +30,7 @@ function player(side: Side, hero?: Hero) {
 // Each cast has its own visual timer. It never gates simulation or input.
 export const CUT_IN_TICKS = Math.round(.6 / REAL_STEP)
 export type Player = ReturnType<typeof player>
-const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, smash:false, drop:false, quality:'normal' as Quality, skill:null as Hero|null})
+const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, path:null as SmashPath|null, smash:false, drop:false, quality:'normal' as Quality, skill:null as Hero|null})
 const sides = [0, 1] as const
 
 export class Match {
@@ -69,22 +70,22 @@ export class Match {
   }
 
   // Resolve smash quality from the shuttle position at contact.
-  smashContact(p:Player) {
+  smashContact(p:Player,receiveY=this.ball.y) {
     const ahead=(this.ball.x-p.x)*p.facing
-    const height=FLOOR-this.ball.y-p.height
-    if(this.ball.y>FLOOR-82 || height<34)return 'low'
+    const height=FLOOR-receiveY-p.height
+    if(receiveY>FLOOR-82 || height<34)return 'low'
     if(p.height<30 || ahead<0 || ahead>38 || height>66)return 'edge'
     if(p.height>=46 && height>=42 && height<=63 && ahead>=5 && ahead<=33)return 'perfect'
     return 'clean'
   }
 
-  private launch(p:Player, serve:boolean) {
+  private launch(p:Player, serve:boolean, receiveY=this.ball.y) {
     const b = this.ball
     const airborne = !serve && p.height>7
     const attack = airborne && p.shot==='clear'
-    const contact = attack ? this.smashContact(p) : null
+    const contact = attack ? this.smashContact(p,receiveY) : null
     const ahead = (b.x-p.x)*p.facing
-    const height = FLOOR-p.height-b.y
+    const height = FLOOR-p.height-receiveY
     // Reaching behind, scooping off the floor or stretching at full stride
     // gives a lift, even when the player tried to aim short.
     const stretched = ahead < -16 || height < 11 || (ahead > 46 && p.run*p.facing>0)
@@ -136,8 +137,8 @@ export class Match {
     const {distance,time,drag,lift} =
       serve   ? flight(134,1.35,0,1.12,returnLift) :
       weak    ? flight(96,1.20,0,1.12,returnLift) :
-      perfect ? flight(142,.51,.00051,SMASH_DECAY.perfect,34) :
-      smash   ? flight(159,.59,.00067,SMASH_DECAY.normal,60) :
+      perfect ? flight(142,.51,.00051,SMASH_DECAY.perfect,SMASH_LIFT.perfect) :
+      smash   ? flight(159,.59,.00067,SMASH_DECAY.normal,SMASH_LIFT.normal) :
       block   ? flight(38,.91,.0007,1.95,130) :
       placed && slice ? flight(26,.88,.0008,3.05,54) :
       placed && drop ? flight(26,.91,.0008,2.35,122) :
@@ -157,6 +158,9 @@ export class Match {
     // trajectory decide if it clears the tape instead of lifting it for free.
     if(contact==='low')b.vy = Math.max(92*boost*(1+rallyBoost(this.rally+1)/100),b.vy)
     b.gravity = 2 * arc / time ** 2
+    b.path = smash && contact!=='low'
+      ? smashPath(b.x,b.y,distance,drag*time,arc,perfect?'perfect':'normal') : null
+    if(b.path)b.vy=smashSample(b.path,drag,time,b.gravity,0).vy
     b.drag = drag
     b.ticks=0
     b.duration=time
@@ -268,8 +272,17 @@ export class Match {
     const decay = Math.exp(-b.drag*STEP)
     b.x += b.vx * (1-decay) / b.drag
     b.vx *= decay
-    b.y += (b.vy + b.gravity*STEP/2)*STEP
-    b.vy += b.gravity*STEP
+    let receiveY:number
+    if(b.path){
+      const sample=smashSample(b.path,b.drag,b.duration,b.gravity,b.ticks*STEP)
+      b.y=sample.y
+      b.vy=sample.vy
+      receiveY=sample.receiveY
+    }else{
+      b.y += (b.vy + b.gravity*STEP/2)*STEP
+      b.vy += b.gravity*STEP
+      receiveY=b.y
+    }
     const receiver = (1-this.last) as Side
     if ((prev-NET)*(b.x-NET)<=0 && b.y>TAPE-3) return this.point(receiver,'下网')
     if (b.y >= FLOOR-3) {
@@ -281,11 +294,13 @@ export class Match {
       return this.point(outside ? receiver : b.x < NET ? 1 : 0, outside ? '出界' : '落地')
     }
     const p = this.players[receiver]
-    const dx = (b.x-p.x)*p.facing, h = FLOOR-p.height-b.y
+    // Preserve the old receive window, including buffered shots and precise blocks.
+    // The next shot still starts at the actual shuttle position, without snapping.
+    const dx = (b.x-p.x)*p.facing, h = FLOOR-p.height-receiveY
     const reachable = fastSmash ? dx>=-20 && dx<=43 && h>=3 && h<=64 :
       dx>=-27 && dx<=49 && h>=1 && h<=66
     if (!p.stun && p.buffer && (NET-b.x)*p.facing>0 && reachable) {
-      this.launch(p,false)
+      this.launch(p,false,receiveY)
     }
     if (p.buffer > 0 && p.buffer <= STEP) this.events.push('miss')
   }

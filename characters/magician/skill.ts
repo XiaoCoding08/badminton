@@ -1,3 +1,4 @@
+import {smashPath,smashSample} from '../../core/smash.ts'
 import {FLOOR,NET,STEP,TAPE} from '../../core/constants.ts'
 import type {Match} from '../../core/match.ts'
 import type {Skill} from '../skill.ts'
@@ -19,7 +20,7 @@ export function illusions(b:Match['ball']){
   if(b.skill!=='magician'||!b.duration||!b.drag)return []
   const t=b.ticks*STEP,span=b.duration,dir=Math.sign(b.vx)
   const x0=b.x-b.vx*Math.expm1(b.drag*t)/b.drag
-  const y0=b.y-b.vy*t+.5*b.gravity*t*t
+  const y0=b.path?.startY??(b.y-b.vy*t+.5*b.gravity*t*t)
   const end=FLOOR-3
   const depth=(b.x-b.vx*Math.expm1(-b.drag*(span-t))/b.drag-NET)*dir
   // Pick two other landing lanes. The real shuttle can be short, long
@@ -34,11 +35,13 @@ export function illusions(b:Match['ball']){
     const clear=(y0+(end-y0)*net-TAPE+10)/(net*(1-net))
     const cap=(Math.sqrt(Math.max(0,y0-45))+Math.sqrt(end-45))**2
     const lift=Math.min(cap,Math.max(clear,b.gravity*span*span*(i?.39:.63)))
-    const u=t/span
+    const u=t/span,gravity=2*lift/(span*span)
+    const path=b.path?smashPath(x0,y0,dx,drag*span,lift,b.quality==='perfect'?'perfect':'normal'):null
+    const sample=path?smashSample(path,drag,span,gravity,t):null
     return {
-      x:x0-dx*Math.expm1(-drag*t)/loss,y:y0+(end-y0)*u-lift*u*(1-u),
-      vx:dx*drag*Math.exp(-drag*t)/loss,vy:(end-y0-lift*(1-2*u))/span,
-      gravity:2*lift/(span*span),drag,landing:NET+dir*lane
+      x:x0-dx*Math.expm1(-drag*t)/loss,y:sample?.y??(y0+(end-y0)*u-lift*u*(1-u)),
+      vx:dx*drag*Math.exp(-drag*t)/loss,vy:sample?.vy??((end-y0-lift*(1-2*u))/span),
+      gravity,drag,path,landing:NET+dir*lane
     }
   })
 }

@@ -34,7 +34,7 @@ export class Partner {
   private plan(m: Match) {
     const b = m.ball
     const cfg = levels[this.level]
-    const time = (Math.sqrt(b.vy ** 2 + 2*b.gravity*(FLOOR-3-b.y)) - b.vy) / b.gravity
+    const time = b.path ? b.duration-b.ticks*STEP : (Math.sqrt(b.vy ** 2 + 2*b.gravity*(FLOOR-3-b.y)) - b.vy) / b.gravity
     const predict = (t:number) => b.x + b.vx*(1-Math.exp(-b.drag*t))/b.drag
     const deep = predict(time) > 395
     const loose = b.quality==='weak'

@@ -1,3 +1,4 @@
+import {SMASH_LIFT,smashPath,smashSample} from '../core/smash'
 import {settleDuration} from '../characters/engineer/smash'
 import {OVERDRIVE} from '../characters/engineer/skill'
 import Phaser from 'phaser'
@@ -328,11 +329,6 @@ function stroke(id:number,age:number){
   return {hit,turnTime:age,landing:age>=air-ascent-.0001?Math.max(0,age-air+ascent):undefined}
 }
 const flight=()=>mode==='lift'?1.14:planted()?.96:.525/(overdrive()?1+OVERDRIVE.speedBonus/100:1)
-function outgoing(s:number){
-  const u=clamp(s/flight())
-  const decay=planted()?.52:SMASH_DECAY.perfect
-  return {x:shotX()+(382-shotX())*Math.expm1(-u*decay)/Math.expm1(-decay),y:shotY()+(FLOOR-3-shotY())*u-(mode==='lift'?460:planted()?255:34)*u*(1-u)}
-}
 function rally(c:Ctx){
   if(!hasShot())return
   const age=time-contact(),x=shotX()
@@ -348,7 +344,17 @@ function rally(c:Ctx){
     return
   }
   const ground=planted()
-  const hit:Impact={kind:ground?'clear':'perfect',x,y:shotY(),direction:ground?-.6:.3,
+  const span=flight(),decay=ground?.52:SMASH_DECAY.perfect
+  const lift=mode==='lift'?460:ground?255:SMASH_LIFT.perfect
+  const path=ground?null:smashPath(x,shotY(),382-x,decay,lift,'perfect')
+  function outgoing(s:number){
+    const u=clamp(s/span)
+    const y=path?smashSample(path,decay/span,span,2*lift/span**2,u*span).y
+      :shotY()+(FLOOR-3-shotY())*u-lift*u*(1-u)
+    return {x:x+(382-x)*Math.expm1(-u*decay)/Math.expm1(-decay),y}
+  }
+  const start=outgoing(.001)
+  const hit:Impact={kind:ground?'clear':'perfect',x,y:shotY(),direction:ground?-.6:Math.atan2(start.y-shotY(),start.x-x),
     powered:overdrive(),overdrive:overdrive(),palm:mech,t:0,side:0}
   const q=outgoing(age)
   if(age<=flight()){
@@ -478,7 +484,7 @@ class Motion extends Phaser.Scene{
         time=contact()+stop.advance(previous+delta-contact())
       }else time+=stop.advance(delta)
       if(hasShot()&&audio&&sound){
-        if(previous<contact()&&time>=contact())playStrike(audio,planted()?'clear':'perfect',shotX(),mech)
+        if(previous<contact()&&time>=contact())playStrike(audio,planted()?'clear':'perfect',shotX(),mech,overdrive())
         if(previous<contact()+flight()&&time>=contact()+flight())playStrike(audio,'floor',382)
       }
       time%=length()

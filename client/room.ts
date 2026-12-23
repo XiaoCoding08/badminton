@@ -1,6 +1,6 @@
 import { OnlineMatch } from '../network/online'
 import {Link,type Message} from '../network/link'
-import {isChoice,type Choice} from '../characters/registry'
+import {isChoice,type Choice,type Lineup} from '../characters/registry'
 import type {Side} from '../core/match'
 
 const el = (s:string)=>document.querySelector<HTMLElement>(s)!
@@ -15,6 +15,7 @@ const summary = el('#summary')
 const ms = (n:number)=>Math.round(n)+' ms'
 type UI = {
   select:(side:Side)=>void
+  prepare:(lineup:Lineup,ready:()=>void)=>void
   picked:(choice:Choice|null,locked:boolean)=>void
   start:(session:OnlineMatch)=>void
   lobby:()=>void
@@ -38,7 +39,7 @@ async function copyText(text:string, field?:HTMLInputElement) {
 export class Room {
   private peer?:Link
   private session?:OnlineMatch
-  private draft?:{game:number,local?:Choice,remote?:Choice}
+  private draft?:{game:number,local?:Choice,remote?:Choice,prepared?:boolean,peerPrepared?:boolean}
   private ui:UI
   private host=true
   private progress=''
@@ -167,9 +168,21 @@ export class Room {
     if(!this.draft||this.draft.local)return
     this.draft.local=choice
     this.peer!.send({type:'pick',game:this.draft.game,choice})
-    this.startIfReady()
+    this.prepareIfPicked()
+  }
+  private prepareIfPicked(){
+    const draft=this.draft
+    if(!draft?.local||!draft.remote)return
+    this.ui.prepare([draft.local.hero,draft.remote.hero],()=>{
+      // Leaving the room or opening another draft invalidates pending downloads.
+      if(this.draft!==draft)return
+      draft.prepared=true
+      this.peer!.send({type:'assetsReady',game:draft.game})
+      this.startIfReady()
+    })
   }
   private startIfReady(){
+    if(!this.draft?.prepared||!this.draft.peerPrepared)return
     if(!this.draft?.local||!this.draft.remote)return
     const {game,local,remote}=this.draft
     this.draft=undefined
@@ -201,6 +214,13 @@ export class Room {
       }else if(isChoice(data.choice)){
         this.draft.remote=data.choice
         this.ui.picked(data.choice,true)
+        this.prepareIfPicked()
+      }
+      return
+    }
+    if(data.type==='assetsReady'){
+      if(this.draft?.local&&this.draft.remote&&data.game===this.draft.game){
+        this.draft.peerPrepared=true
         this.startIfReady()
       }
       return

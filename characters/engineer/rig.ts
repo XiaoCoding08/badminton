@@ -109,13 +109,3 @@ export const rig={
   liftOut:["defence",6,18.54,-44.26],
   check:["defence",7,11.71,-44.35]
 } as const
-// Right elbow and palm in court units.
-export const trailJoints={
-  cock:[[-8.56,-51.4],[-11.33,-63.26]],
-  whip:[[0.49,-52.35],[-2.51,-64.31]],
-  strike:[[9.49,-51.92],[16.82,-62.93]],
-  driveThrough:[[17.33,-48.09],[31.44,-55.8]],
-  press:[[20.17,-40.16],[35.56,-38.47]],
-  snap:[[17.64,-31.1],[25.75,-19.86]],
-  cross:[[12.33,-30.23],[8.2,-21.48]]
-} as const

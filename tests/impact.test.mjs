@@ -2,6 +2,33 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Match,STEP,empty } from '../core/match.ts'
 import { HitStop,strikeFor } from '../client/impact.ts'
+import { playStrike } from '../client/racketAudio.ts'
+
+test('mechanical contacts and boosts have distinct short samples, court impacts stay shared',()=>{
+  const ctx={
+    sampleRate:48000,
+    createBuffer(_,length){
+      const samples=new Float32Array(length)
+      return {getChannelData:()=>samples}
+    },
+    createBufferSource(){return {playbackRate:{},connect:node=>node,start(){ctx.played=this.buffer}}},
+    createStereoPanner(){return {pan:{},connect(){}}}
+  }
+  function strike(kind,palm,powered=false){
+    playStrike(ctx,kind,240,palm,powered)
+    return ctx.played.getChannelData(0)
+  }
+  for(const kind of ['floor','net'])assert.equal(strike(kind,true),strike(kind,false))
+  for(const kind of ['serve','clear','drive','drop','slice','block','weak','smash','perfect']){
+    const contact=strike(kind,true)
+    assert.notEqual(contact,strike(kind,false))
+    if(['weak','smash','perfect'].includes(kind))assert.notEqual(strike(kind,true,true),contact)
+    assert.equal(strike(kind,true),contact)
+    assert.ok(contact.every(v=>Math.abs(v)<1))
+    assert.ok(contact.slice(0,480).some(v=>Math.abs(v)>.1))
+    assert.ok(contact.slice(7200).every(v=>Math.abs(v)<.02))
+  }
+})
 
 test('contact pauses scale by shot, preserving partial frame time in the preview',()=>{
   for(const [kind,ticks] of Object.entries({

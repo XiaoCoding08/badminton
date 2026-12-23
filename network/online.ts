@@ -1,4 +1,4 @@
-import { WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
+import { FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
 
 // Network compensation is measured in wall time, independent of game speed.
@@ -16,7 +16,7 @@ function copy(m: Match) {
   const next = new Match(m.server,undefined,m.stormSeed)
   next.players = m.players.map(p=>({...p}))
   next.zones=m.zones.map(z=>({...z}))
-  next.ball = {...m.ball}
+  next.ball = {...m.ball,path:m.ball.path&&{...m.ball.path}}
   next.last = m.last
   next.phase = m.phase
   next.rally = m.rally
@@ -41,6 +41,10 @@ function validState(m:Match) {
     (z.quick===undefined||typeof z.quick==='boolean')&&(z.hit===undefined||typeof z.hit==='boolean')))return false
   if(m.ball.skill!==null&&!isHero(m.ball.skill))return false
   if(!ticks(m.ball.ticks,1200)||!Number.isFinite(m.ball.duration)||m.ball.duration<0||m.ball.duration>5)return false
+  const path=m.ball.path
+  if(path!=null&&(!m.ball.smash||!(m.ball.duration>0)||!(m.ball.drag>0)||
+    !Number.isFinite(path.startY)||path.startY<0||path.startY>FLOOR-3||
+    !Number.isFinite(path.reduction)||path.reduction<0||path.reduction>1))return false
   if(m.ball.skill==='engineer'&&m.ball.smash!==true)return false
   if(m.ball.skill==='magician'&&(m.ball.duration<.1||m.ball.drag<.1||m.ball.drag>5||!m.ball.vx))return false
   if(![m.ball.x,m.ball.y,m.ball.vx,m.ball.vy,m.ball.drag,m.ball.gravity,m.delay].every(Number.isFinite))return false

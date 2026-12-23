@@ -1,8 +1,7 @@
-import {engineerPose,actions,type MechFrame} from './animation'
-import {drawCell,indexClips,type Sheets} from '../common/sheet'
-import {box} from '../../client/pixels'
+import {engineerPose,actions,type MechFrame} from './animation.ts'
+import {drawCell,indexClips,type Sheets} from '../common/sheet.ts'
+import {box} from '../../client/pixels.ts'
 import type {DrawBody} from '../common/render'
-import {drawPalmTrail} from './palmTrail'
 
 export const slots=indexClips<MechFrame>(actions)
 let sheets:Sheets
@@ -11,7 +10,6 @@ export function prepare(images:Sheets){sheets=images}
 export const draw:DrawBody=(c,p,t,motion)=>{
   const {reduced}=motion
   const action=engineerPose(motion,reduced?0:t)
-  if(!reduced&&slots[action.name].sheet==='smash')drawPalmTrail(c,sheets,slots,action.name,action.x,action.y)
   drawCell(c,sheets,slots[action.name],action.x,action.y)
   if(p.charges&&!reduced){
     for(let i=0;i<5;i++){

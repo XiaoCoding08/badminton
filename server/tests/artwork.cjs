@@ -43,14 +43,21 @@ async function test(){
    })
    try{
     await page.goto(origin,{waitUntil:'domcontentloaded'})
-    if(partial)assert.deepEqual(await page.evaluate(()=>[stormArt.complete,stormArt.naturalWidth>0]),[false,true])
-    if(mode==='manual'){
-     await page.click('#loading button')
-     assert.equal(await page.isVisible('#selection'),false)
-    }
     await page.click('#playSolo')
-    assert.ok(await page.evaluate(()=>stormArt.complete&&stormArt.naturalWidth>0))
     await page.waitForSelector('#selection:visible')
+    if(partial||mode==='slow'){
+     assert.equal(await page.isEnabled('#fight'),false)
+     await page.waitForSelector('#assetStatus:visible')
+     assert.match(await page.textContent('#assetStatus'),/MB.*KB\/s/)
+    }
+    if(mode==='manual'){
+     await page.waitForSelector('#assetStatus button')
+     await page.click('#pickBack')
+     await page.click('#playSolo')
+     await page.click('#assetStatus button')
+    }
+    await page.waitForSelector('#fight:enabled')
+    assert.ok(await page.evaluate(()=>stormArt.complete&&stormArt.naturalWidth>0))
     const result=await page.evaluate(()=>{
      const nonEmpty=c=>c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]>0
      return {portrait:nonEmpty(document.querySelector('.fighter canvas')),thumb:nonEmpty(document.querySelector('#portraits canvas')),

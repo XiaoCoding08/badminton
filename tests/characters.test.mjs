@@ -26,7 +26,7 @@ for(const [id,hero] of Object.entries(heroes)){
     const portraits=readdirSync(dir).filter(file=>file.endsWith('.webp'))
     assert.equal(portraits.length,1)
     const image=html.match(new RegExp('<img[^>]*id="'+id+'Art"[^>]*>'))?.[0]
-    assert.ok(image?.includes('src="/characters/'+id+'/assets/'+portraits[0]+'"'))
+    assert.ok(image&&!image.includes(' src='),'portrait is assigned after menu startup')
     assert.ok(hero.name&&hero.skill&&hero.description&&hero.tip)
     const images=sub=>readdirSync(new URL(sub+'/',dir)).filter(file=>/\.(png|webp)$/.test(file))
     const sources=images('drafts')

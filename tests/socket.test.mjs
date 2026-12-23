@@ -50,9 +50,11 @@ test('two clients pair, pick, exchange ping, input and authoritative state, rema
   for(const p of [h,g]){
     p.link.send({type:'preview',game:0,choice:{hero:'storm'}})
     p.link.send({type:'pick',game:0,choice:{hero:'storm'}})
+    p.link.send({type:'assetsReady',game:0})
     p.match=new OnlineMatch(p===h?0:1,0,(pkt,r)=>p.link.send(pkt,r),['storm','storm'],p.link.stormSeed(0))
   }
-  await wait(()=>g.messages.length===2&&h.messages.length===2)
+  await wait(()=>g.messages.length===3&&h.messages.length===3)
+  for(const p of [h,g])assert.deepEqual(p.messages[2],{type:'assetsReady',game:0})
   g.match.step({dir:-1,jump:true})
   await wait(()=>h.messages.some(m=>m.type==='input'))
   for(let i=0;i<8;i++)h.match.step({dir:0,...(i===0?{shot:'clear'}:{})})
@@ -77,13 +79,20 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v2',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v3',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
 test('a stale client from the time-stop version cannot join a new match',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v1',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without the asset readiness handshake cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v2',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

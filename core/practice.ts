@@ -1,3 +1,4 @@
+import {smashPath,smashSample} from './smash.ts'
 import {empty,FLOOR,Match,SMASH_DECAY,STEP,type Input,type Side} from './match.ts'
 import type {Lineup} from '../characters/registry.ts'
 
@@ -57,8 +58,11 @@ export class Practice extends Match {
       x:muzzleX,y,duration,drag:drag*rate,gravity:2*lift/duration**2,
       vx:(target-muzzleX)*drag*rate/-Math.expm1(-drag*time),
       vy:(FLOOR-3-y-lift)/duration,ticks:0,skill:null,quality:'normal',
+      path:this.next==='smash'?smashPath(muzzleX,y,target-muzzleX,drag*time,lift,'normal'):null,
       smash:this.next==='smash',drop:this.next==='drop'
     })
+    const b=this.ball
+    if(b.path)b.vy=smashSample(b.path,b.drag,duration,b.gravity,0).vy
     this.last=1
     this.rally=1
     this.phase='play'

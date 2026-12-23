@@ -47,11 +47,19 @@ git switch -c feature/new-shot
 | `npm run build:socket` | 构建联机版网页、Node.js 服务和 Ubuntu 安装包，需要 tar |
 | `node server/out/server.cjs` | 构建联机版后，在本机 8787 端口运行 |
 
-离线版 `dist/羽球对决.html` 可直接打开玩单机模式。需要两种产物时，最后运行 `npm run build:socket`，因为 Vite 会清理 `dist/`。海报加载回归测试见 [server/tests/artwork.cjs](server/tests/artwork.cjs)，需额外安装 Playwright 和 Chrome。
+离线版 `dist/羽球对决.html` 可直接打开玩单机模式。需要两种产物时，最后运行 `npm run build:socket`，因为 Vite 会清理 `dist/`。浏览器回归测试需要 Playwright 和 Chrome。构建完成后运行 `node server/tests/artwork.cjs` 检查海报失败恢复，运行 `node server/tests/loading.cjs --offline` 检查按需加载、双端开局和离线版。只构建了联机版时省略 `--offline`。
+
+## 资源加载
+
+构建时自动压缩角色动作图，逐像素比对 RGBA，校验失败则停止构建。WebP 比原图小时才会使用，源 PNG 保持不变。静态网站和联机版均使用独立的带哈希文件名的图片，只有单文件版内嵌全部素材。
+
+封面和球场就绪后开放菜单，后台准备选人海报。锁定角色后加载对应动作，练习模式只加载玩家角色，同角色只下载一次。失败的文件自动重试三次，仍失败时可手动重试。默认在开赛后播放音乐，静音偏好保存在当前浏览器中。
 
 ## 联机服务
 
 腾讯云可以用 [双分支自动部署](scripts/deploy/README.md)。`main` 用于正式服 8787，`dev` 用于测试服 8788。首次安装后约每分钟检查一次，测试与构建通过后立即切换对应分支，会断开该服现有对局。启用自动部署后，不再手动执行 `sudo bash dist/shuttle.run`，避免两个服务争用同一端口。
+
+本版使用 `shuttle-v3`，更新后双方需刷新页面。双方锁定角色后各自准备本局资源，交换同一局的 `assetsReady` 消息后才开赛。
 
 浏览器通过同源 WebSocket 路径 `/play` 建房和交换数据。服务器负责配对和转发，1P 负责比赛模拟和判分，2P 做本地预测与状态校正。延迟读数包含到好友浏览器再返回的全程。房间只存在于内存中，断线或重启后需重新开房。
 

@@ -63,3 +63,11 @@
 
 #selection[data-hero=magician] .skillBar strong::before{content:'♠';clip-path:none;background:none;font:4.6cqh/5.8cqh Georgia;color:#ffdc42}
 #selection[data-hero=engineer] .skillBar strong::before{content:'⚙';clip-path:none;background:none;font:4.1cqh/5.8cqh sans-serif}
+
+#assetStatus{
+  position:absolute;z-index:3;top:25%;left:50%;translate:-50% 0;white-space:nowrap;
+  padding:1.7cqh 3cqh 2.1cqh;background:#050a20f5;color:#fff;font-size:2.7cqh;
+  font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 .6cqh 1.6cqh #02061c66
+}
+#assetStatus::after{content:'';position:absolute;bottom:0;left:0;height:.6cqh;width:var(--progress,0%);background:#ffdc42}
+#assetStatus button{background:#ffdc42;color:#050a20;margin-left:2cqh;padding:.7cqh 2cqh;font-size:inherit}

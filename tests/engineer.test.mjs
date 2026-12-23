@@ -7,47 +7,22 @@ import {Footwork} from '../client/footwork.ts'
 import {HitStop} from '../client/impact.ts'
 import {actions,breathDuration,engineerPose} from '../characters/engineer/animation.ts'
 import {thrust} from '../characters/engineer/thrusters.ts'
-import {drawPalmTrail} from '../characters/engineer/palmTrail.ts'
-import {indexClips,CELL,COLUMNS} from '../characters/common/sheet.ts'
+import {draw,prepare} from '../characters/engineer/renderer.ts'
+import {CELL,COLUMNS} from '../characters/common/sheet.ts'
 import {overheadAge} from '../characters/common/overhead.ts'
 import {checkEngineerScale} from '../scripts/sprite-scale.ts'
 
 const idle=[empty(),empty()]
 const lineup=['engineer','engineer']
 const hit={dir:0,shot:'clear'}
-test('jump trail samples just the two preceding gauntlets, fading out at the turn',()=>{
-  const slots=indexClips(actions)
-  const samples=[],stack=[]
-  let tip,width
-  const c={
-    globalAlpha:.8,
-    save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
-    translate(){},beginPath(){tip=undefined},clip(){},fill(){},
-    quadraticCurveTo(u,v,x,y){tip={x,y}},
-    lineTo(x,y){
-      if(tip)width=Math.max(width,Math.hypot(x-tip.x,y-tip.y))
-    },
-    ellipse(x,y,rx,ry){assert.ok(Number.isFinite(x+y)&&rx>=8&&rx<=14&&ry>=8&&ry<9)},
-    drawImage(sheet,x,y){
-      assert.equal(sheet,'smash')
-      samples.push({index:(y*COLUMNS+x)/CELL,alpha:this.globalAlpha})
-    }
-  }
-  for(const name of Object.keys(slots)){
-    samples.length=0
-    width=0
-    drawPalmTrail(c,{smash:'smash'},slots,name,0,0)
-    const i=slots[name].index
-    const active=['strike','driveThrough','press','snap','cross'].includes(name)
-    assert.deepEqual(samples.map(s=>s.index),active?[i-2,i-1]:[],name)
-    // Both edges meet at the tail and span the palm and forearm at the front.
-    assert.ok(active?width>=18&&width<=24:width===0,name)
-    if(active){
-      assert.ok(samples[0].alpha<samples[1].alpha)
-      assert.equal(samples[1].alpha<.15,name==='cross')
-    }
-    assert.equal(c.globalAlpha,.8)
-    assert.equal(stack.length,0)
+test('jump smash paints only the current pose from contact through follow-through',()=>{
+  prepare({smash:'smash'})
+  for(const [ms,index] of [[0,21],[24,22],[44,23],[64,24],[89,25]]){
+    const samples=[]
+    const ctx={drawImage(sheet,x,y){samples.push([sheet,(y*COLUMNS+x)/CELL])}}
+    draw(ctx,{charges:0},1,{id:12,height:50,vy:-5,progress:0,
+      hit:{age:ms/1000,kind:'perfect',ahead:17,height:62}})
+    assert.deepEqual(samples,[['smash',index]],actions.smash[index])
   }
 })
 test('backpack thrust fades on ascent, then brakes only before touchdown',()=>{
@@ -84,7 +59,7 @@ function receive(m,i,shot='clear',lift=50,ahead=18,height=53){
   m.phase='play'
   m.last=1-i
   Object.assign(p,{height:lift,vy:0,swing:0,recovery:0})
-  Object.assign(m.ball,{x:p.x+ahead*p.facing,y:FLOOR-lift-height,vx:0,vy:0,gravity:0,drag:1})
+  Object.assign(m.ball,{x:p.x+ahead*p.facing,y:FLOOR-lift-height,vx:0,vy:0,gravity:0,drag:1,path:null})
   play(m,i,{dir:0,shot})
   assert.equal(m.last,i)
 }

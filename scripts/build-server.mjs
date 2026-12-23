@@ -5,10 +5,7 @@ import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 const dir='server/out'
-await vite({build:{outDir:dir+'/public',emptyOutDir:true},logLevel:'warn',plugins:[{
-  name:'cacheable-sprites',enforce:'pre',
-  transform(code,id){if(id.endsWith('/characters/assets.ts'))return code.replaceAll('?inline','?url')}
-}]})
+await vite({build:{outDir:dir+'/public',emptyOutDir:true},logLevel:'warn'})
 await build({entryPoints:['server/server.cjs'],platform:'node',bundle:true,target:'node12.22',
   external:['bufferutil','utf-8-validate'],outfile:dir+'/server.cjs'})
 for(const name of ['index.html',...readdirSync(dir+'/public/assets').map(f=>'assets/'+f)]){

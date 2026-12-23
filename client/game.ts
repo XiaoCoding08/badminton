@@ -1,3 +1,4 @@
+import {smashSample} from '../core/smash'
 import {OnlineMatch} from '../network/online'
 import Phaser from 'phaser'
 import {Match, STEP, REAL_STEP, FLOOR, TAPE, NET, empty, type Input, type Side, type Event} from '../core/match'
@@ -16,8 +17,6 @@ import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
 import type {Hero,Lineup} from '../characters/registry'
 import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
-import {spriteGroups} from '../characters/assets'
-import {presentation} from '../characters/presentation'
 
 const status=(p:Match['players'][number])=>p.stun?'stun':p.knock?'knock':p.slow?'slow':''
 
@@ -90,26 +89,8 @@ export class Court extends Phaser.Scene {
     this.venue=name
     this.backdrop?.setTexture(name)
   }
-  private loadingFailed=false
-  preload(){
-    const status=document.getElementById('loading')!
-    this.load.on('progress',(value:number)=>{
-      if(!this.loadingFailed)status.textContent='正在加载角色 · '+Math.round(value*100)+'%'
-    })
-    this.load.on('loaderror',()=>{
-      this.loadingFailed=true
-      status.textContent='资源加载失败，请刷新页面重试'
-    })
-    for(const {sprites} of spriteGroups){
-      for(const {key,url} of sprites)this.load.image(key,url)
-    }
-  }
+  ready:()=>void=()=>{}
   create(){
-    if(this.loadingFailed)return
-    for(const {hero,sprites} of spriteGroups){
-      presentation[hero].prepare(Object.fromEntries(sprites.map(({name,key})=>
-        [name,this.textures.get(key).getSourceImage() as HTMLImageElement])))
-    }
     this.textures.addCanvas('arena',arena())
     this.textures.addCanvas('beach',beach())
     this.backdrop=this.add.image(0,0,this.venue).setOrigin(0).setScale(DETAIL)
@@ -117,7 +98,7 @@ export class Court extends Phaser.Scene {
     this.screen.context.scale(DETAIL,DETAIL)
     this.screen.context.imageSmoothingEnabled=false
     this.add.image(0,0,'action').setOrigin(0)
-    document.getElementById('loading')!.hidden=true
+    this.ready()
     this.report()
   }
   clearKeys(){ this.inputs=[empty(),empty()] }
@@ -148,12 +129,13 @@ export class Court extends Phaser.Scene {
     const swing=m.players[m.last].swing
     const age=this.online&&!ending(kind)&&swing>0?Math.max(0,.21-swing):0
     const x=b.x-b.vx*(b.drag?Math.expm1(b.drag*age)/b.drag:age)
-    const y=b.y-b.vy*age+b.gravity*age*age/2
+    const launch=b.path&&!ending(kind)?smashSample(b.path,b.drag,b.duration,b.gravity,0):null
+    const y=launch?.y??(b.y-b.vy*age+b.gravity*age*age/2)
     const striker=m.players[m.last]
     this.contact={ahead:(x-striker.x)*striker.facing,height:FLOOR-striker.height-y}
     const vx=this.view.direction(b.vx*Math.exp(b.drag*age))
     this.hit={kind,side:m.last,x:this.view.x(x),y,t:this.elapsed-age,palm:striker.hero==='engineer',
-      direction:Math.atan2(b.vy-b.gravity*age,vx),powered:!!b.skill&&!ending(kind),
+      direction:Math.atan2(launch?.vy??(b.vy-b.gravity*age),vx),powered:!!b.skill&&!ending(kind),
       overdrive:b.skill==='engineer'&&!ending(kind),recoil:!!striker.knock&&!ending(kind)}
     this.stop.start(kind,age,{palm:this.hit.palm,overdrive:this.hit.overdrive,machine:!!this.practice&&kind==='serve'})
     this.playEffect(e,this.hit)

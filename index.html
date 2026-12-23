@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 </head>
 <body>
-<audio id="bgm" src="/assets/arcade-run.ogg" loop preload="metadata"></audio>
+<audio id="bgm" src="/assets/arcade-run.ogg" loop preload="none"></audio>
 <main class="home">
   <header>
     <div class="brand">
@@ -79,13 +79,13 @@
     </div>
     <div id="latency" hidden></div>
     <div hidden>
-        <img id="engineerArt" src="/characters/engineer/assets/engineer-workshop.webp" alt="" draggable="false" hidden>
-        <img id="stormArt" src="/characters/storm/assets/storm-palace.webp" alt="" draggable="false" hidden>
-        <img id="magicianArt" src="/characters/magician/assets/magician-theatre.webp" alt="" draggable="false">
+        <img id="engineerArt" alt="" draggable="false" hidden>
+        <img id="stormArt" alt="" draggable="false" hidden>
+        <img id="magicianArt" alt="" draggable="false">
     </div>
     <section id="titleScreen" aria-label="羽球对决 主菜单">
       <img id="poster" src="/assets/shuttle-duel.webp" alt="羽球对决" draggable="false" fetchpriority="high">
-      <div id="loading" role="status">正在加载球场…</div>
+      <div id="loading" role="status">正在加载封面…</div>
       <div id="modes" role="group" aria-label="选择对战模式">
         <button id="playSolo" class="selected">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -128,6 +128,7 @@
           <use href="#vsGlyph" fill="url(#foil)" stroke="#0b081d" stroke-width="3"/>
         </svg>
       </div>
+      <div id="assetStatus" role="status" hidden></div>
       <div class="draftBar">
         <button id="pickBack">‹　返回</button>
         <h2>角色选择</h2>

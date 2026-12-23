@@ -1,7 +1,6 @@
 // Frames selected from the rig's 60 Hz timeline, in atlas order.
 // Half ticks add elbow lead and downward extension without slowing the hit.
 export const contactPalms=['strike','driveThrough','press','snap'] as const
-export const trailPoses=['cock','whip',...contactPalms,'cross'] as const
 export const smashTicks=[0,2,4,6,8,9,10,11,12,13,14,15,17,19,23,24,25,26,27,27.5,28,
   29,29.5,30,31,32,33,35,36,37,38,39,41,44,47,52] as const
 export const takeoff=[

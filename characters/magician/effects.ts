@@ -1,3 +1,4 @@
+import {smashSample} from '../../core/smash'
 import {oval,type Ctx} from '../../client/pixels'
 import {FLOOR,STEP,type Match} from '../../core/match'
 import {drawTrail,type Impact} from '../../client/impact'
@@ -34,7 +35,8 @@ export function drawIllusions(c:Ctx,m:Match,view:Perspective,hit?:Impact){
       for(let i=Math.min(15,b.ticks);i>=0;i--){
         const dt=i*STEP
         path.push({x:view.x(ball.x-ball.vx*Math.expm1(ball.drag*dt)/ball.drag),
-          y:ball.y-ball.vy*dt+ball.gravity*dt*dt/2})
+          y:ball.path?smashSample(ball.path,ball.drag,b.duration,ball.gravity,(b.ticks-i)*STEP).y
+            :ball.y-ball.vy*dt+ball.gravity*dt*dt/2})
       }
       drawTrail(c,path,hit)
     }
