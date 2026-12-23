@@ -1,0 +1,47 @@
+name: Build and publish Shuttle Duel
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shuttle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    if: github.repository == 'XiaoCoding08/badminton' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm ci --include=dev --no-fund --no-audit
+          npm ci --prefix server --no-fund --no-audit
+      - name: Test game, networking and rollback
+        run: |
+          npm test
+          python3 -IB tests/actions_test.py
+          bash -n scripts/deploy/actions.sh
+          bash -n scripts/deploy/publish.sh
+      - name: Build and test production bundle
+        run: |
+          npm run build:socket
+          BUNDLE="$PWD/server/out/server.cjs" node --experimental-strip-types --test tests/socket.test.mjs
+      - name: Publish verified server package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/deploy/publish.sh

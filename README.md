@@ -57,7 +57,7 @@ git switch -c feature/new-shot
 
 ## 联机服务
 
-腾讯云可以用 [双分支自动部署](scripts/deploy/README.md)。`main` 用于正式服 8787，`dev` 用于测试服 8788。首次安装后约每分钟检查一次，测试与构建通过后立即切换对应分支，会断开该服现有对局。启用自动部署后，不再手动执行 `sudo bash dist/shuttle.run`，避免两个服务争用同一端口。
+推送到 `main` 或 `dev` 会触发 [GitHub Actions](.github/workflows/deploy.yml) 测试、构建并发布对应分支的联机包。腾讯云已有的双分支服务需要[一次性切换下载模式](scripts/deploy/README.md)，切换前仍按原流程在本机构建。`main` 用于正式服 8787，`dev` 用于测试服 8788。首次安装后约每分钟检查一次，测试与构建通过后立即切换对应分支，会断开该服现有对局。启用自动部署后，不再手动执行 `sudo bash dist/shuttle.run`，避免两个服务争用同一端口。
 
 本版使用 `shuttle-v3`，更新后双方需刷新页面。双方锁定角色后各自准备本局资源，交换同一局的 `assetsReady` 消息后才开赛。
 
