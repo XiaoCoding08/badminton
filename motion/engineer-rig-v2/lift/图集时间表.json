@@ -1,0 +1,187 @@
+{
+  "cell": 336,
+  "columns": 6,
+  "anchor": [
+    168,
+    282
+  ],
+  "fps": 60,
+  "cells": [
+    {
+      "frame": 1,
+      "name": "liftReady",
+      "label": "预备",
+      "tick": -21,
+      "durationTicks": 6,
+      "palm": [
+        -10.49,
+        -25.58
+      ]
+    },
+    {
+      "frame": 2,
+      "name": "liftLoad",
+      "label": "后移",
+      "tick": -15,
+      "durationTicks": 5,
+      "palm": [
+        -21.89,
+        -22.39
+      ]
+    },
+    {
+      "frame": 3,
+      "name": "liftDraw",
+      "label": "侧身引臂",
+      "tick": -10,
+      "durationTicks": 4,
+      "palm": [
+        -29.06,
+        -22.38
+      ]
+    },
+    {
+      "frame": 4,
+      "name": "liftDrop",
+      "label": "下沉",
+      "tick": -6,
+      "durationTicks": 3,
+      "palm": [
+        -23.01,
+        -15.67
+      ]
+    },
+    {
+      "frame": 5,
+      "name": "liftSwing",
+      "label": "向前摆",
+      "tick": -3,
+      "durationTicks": 2,
+      "palm": [
+        -7.86,
+        -8.04
+      ]
+    },
+    {
+      "frame": 6,
+      "name": "floorSave",
+      "label": "低点前送",
+      "tick": -1,
+      "durationTicks": 1,
+      "palm": [
+        11.08,
+        -8.32
+      ]
+    },
+    {
+      "frame": 7,
+      "name": "knee",
+      "label": "挑起",
+      "tick": 0,
+      "durationTicks": 1,
+      "palm": [
+        20,
+        -18
+      ]
+    },
+    {
+      "frame": 8,
+      "name": "liftSend",
+      "label": "送掌",
+      "tick": 1,
+      "durationTicks": 1,
+      "palm": [
+        26.75,
+        -31.45
+      ]
+    },
+    {
+      "frame": 9,
+      "name": "liftExtend",
+      "label": "伸展",
+      "tick": 2,
+      "durationTicks": 2,
+      "palm": [
+        26.29,
+        -42.8
+      ]
+    },
+    {
+      "frame": 10,
+      "name": "liftBend",
+      "label": "屈肘",
+      "tick": 4,
+      "durationTicks": 3,
+      "palm": [
+        23.6,
+        -50.95
+      ]
+    },
+    {
+      "frame": 11,
+      "name": "liftCross",
+      "label": "向左收",
+      "tick": 7,
+      "durationTicks": 4,
+      "palm": [
+        17.01,
+        -50.62
+      ]
+    },
+    {
+      "frame": 12,
+      "name": "liftTurn",
+      "label": "随挥定势",
+      "tick": 11,
+      "durationTicks": 8,
+      "palm": [
+        6.79,
+        -43.5
+      ]
+    },
+    {
+      "frame": 13,
+      "name": "liftRelease",
+      "label": "松肩",
+      "tick": 19,
+      "durationTicks": 4,
+      "palm": [
+        7.66,
+        -41.69
+      ]
+    },
+    {
+      "frame": 14,
+      "name": "liftLower",
+      "label": "落臂",
+      "tick": 23,
+      "durationTicks": 4,
+      "palm": [
+        10.65,
+        -35.74
+      ]
+    },
+    {
+      "frame": 15,
+      "name": "liftRelax",
+      "label": "回正",
+      "tick": 27,
+      "durationTicks": 5,
+      "palm": [
+        0.52,
+        -27.17
+      ]
+    },
+    {
+      "frame": 16,
+      "name": "liftReset",
+      "label": "预备",
+      "tick": 32,
+      "durationTicks": 8,
+      "palm": [
+        -10.49,
+        -25.58
+      ]
+    }
+  ]
+}

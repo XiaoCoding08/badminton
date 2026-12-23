@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天才机械师 · 平地正手</title>
+<style>
+*{box-sizing:border-box}body{color:#edf5fa;background:#0b1623;font:15px system-ui,sans-serif;margin:0;--mint:#84ebd5;--amber:#ffbd75}main{max-width:1000px;margin:auto;padding:24px 16px}h1{font-size:21px;margin:0 0 18px}figure{margin:0;position:relative;background:#162c40;border-radius:14px;overflow:hidden}section{display:grid;grid-template-columns:1fr 1fr;gap:10px}canvas{display:block;width:100%}figcaption{position:absolute;top:12px;left:14px;font-weight:600}span,b{color:var(--mint)}aside,nav{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:14px 0}aside{justify-content:space-between}small,footer{color:#adbdce;font-size:13px}button{background:#17283b;border:1px solid #385169;border-radius:8px;padding:8px 13px;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{color:var(--mint);background:#164248;border-color:#47827e}button:hover{border-color:var(--mint)}#play{background:var(--mint);color:#0d2932;font-weight:bold;min-width:78px}#bones{margin-left:auto}#count{color:var(--amber);font:600 16px Menlo,monospace}#bar{width:100%;margin:0;accent-color:var(--mint)}#keys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#keys button{font-size:14px;padding:8px 3px}b{font:600 12px Menlo,monospace;color:var(--amber);margin-right:6px}footer{text-align:center;line-height:1.8}
+@media(max-width:690px){main{padding:16px 9px}button{padding:7px 9px;font-size:13px}figcaption{font-size:11px;left:7px;top:5px}#keys{grid-template-columns:repeat(3,1fr)}#bones{margin:0}h1{font-size:19px}section{gap:5px}}
+</style>
+<main>
+<h1>天才机械师　平地正手</h1>
+<section><figure><figcaption><span>A</span>　骨骼试作</figcaption><canvas width="384" height="384" id="rig"></canvas></figure>
+<figure><figcaption><span>B</span>　游戏现版</figcaption><canvas width="384" height="384" id="game"></canvas></figure></section>
+<nav><button id="prev" aria-label="上一帧">←</button><button id="play">暂停</button><button id="next" aria-label="下一帧">→</button><button id="bones" aria-pressed="false">显示关节</button><button data-rate=".25">¼×</button><button data-rate=".5" aria-pressed="true">½×</button><button data-rate="1">1×</button></nav>
+<aside><div><strong id="count"></strong>　<span id="phase"></span></div><small id="time"></small></aside>
+<input type="range" id="bar" min="1" max="24" value="1" aria-label="逐帧查看">
+<nav id="keys"></nav>
+<footer>空格播放或暂停　·　方向键逐帧查看　·　青色为右侧，金色为左侧<br>两侧按相同的标准高点时序播放，第 9 帧触球，第 17 帧定势 180 毫秒。</footer>
+</main>
+<script>
+const cells=/*TIMING*/,frames=/*RIG*/
+const $=id=>document.getElementById(id)
+const images=['透明图集.png','../../../characters/engineer/assets/sprites/engineer-ground.png'].map(path=>{
+ const img=new Image();img.src=path;return img
+})
+let playing=true,bones=false,clock=-340,last=0,rate=.5,index=0
+function draw(){
+ for(const [j,id] of ['rig','game'].entries()){
+  const c=$(id).getContext('2d')
+  c.clearRect(0,0,384,384);c.fillStyle='#203c4f';c.fillRect(0,356,384,28)
+  c.fillStyle='#47677a';c.fillRect(0,356,384,1)
+  c.fillStyle='#091b297f';c.beginPath();c.ellipse(190,357,76,5,0,0,Math.PI*2);c.fill()
+  const s=j?336:384,scale=j?4/3:1
+  c.drawImage(images[j],index%6*s,Math.floor(index/6)*s,s,s,192-scale*s/2,356-scale*(j?282:356),s*scale,s*scale)
+  if(!j&&bones){
+   const m=frames[index]
+   function chain(pts,col){
+    c.strokeStyle=c.fillStyle=col;c.lineWidth=6;c.beginPath()
+    for(const p of pts)c.lineTo(...p)
+    c.stroke()
+    for(const p of pts){c.beginPath();c.arc(...p,10,0,Math.PI*2);c.fill()}
+   }
+   c.save();c.scale(384/1440,384/1440)
+   chain([m.farHip,m.hip,[(m.hip[0]+m.farHip[0])/2,m.hip[1]],m.neckPivot],'white')
+   for(const [k,col] of ['#67fce4','#ffc068'].entries()){
+    chain(k?m.leftArm:m.rightArm,col)
+    chain([k?m.farHip:m.hip,m.feet[k].knee,m.feet[k].ankle],col)
+   }
+   c.restore()
+  }
+ }
+ const cell=cells[index]
+ $('bar').value=index+1;$('count').textContent=String(index+1).padStart(2,'0')+' / 24'
+ $('phase').textContent=cell.label
+ $('time').textContent=(cell.ms>0?'+':'')+cell.ms+' ms　·　'+cell.duration+' ms'
+ for(const b of $('keys').children)b.setAttribute('aria-pressed',Number(b.value)===index+1)
+}
+function play(on){playing=on;last=0;$('play').textContent=on?'暂停':'播放'}
+function go(i){play(false);index=(i+24)%24;clock=cells[index].ms;draw()}
+function loop(t){
+ if(playing){
+  if(last)clock=(clock+340+Math.min(100,t-last)*rate)%1150-340
+  last=t
+  const i=Math.max(0,cells.findLastIndex(p=>p.ms<=clock))
+  if(i!==index){index=i;draw()}
+ }
+ requestAnimationFrame(loop)
+}
+for(const {frame:n} of cells){
+ const button=document.createElement('button')
+ button.value=n;button.innerHTML='<b>'+String(n).padStart(2,'0')+'</b>'+cells[n-1].label
+ button.onclick=()=>go(n-1);$('keys').append(button)
+}
+$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1)
+$('play').onclick=()=>play(!playing)
+$('bones').onclick=()=>{bones=!bones;$('bones').setAttribute('aria-pressed',bones);draw()}
+$('bar').oninput=e=>go(Number(e.target.value)-1)
+for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{
+ rate=+b.dataset.rate
+ for(const other of document.querySelectorAll('[data-rate]'))other.setAttribute('aria-pressed',other===b)
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();play(!playing)}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1))}
+})
+Promise.all(images.map(im=>im.decode())).then(()=>{draw();requestAnimationFrame(loop)}).catch(()=>{$('phase').textContent='请从项目目录打开以读取两套图集'})
+</script></html>

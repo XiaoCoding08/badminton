@@ -15,7 +15,7 @@ import {drawIllusions} from '../characters/magician/effects'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn} from './ultimate'
 import type {Hero,Lineup} from '../characters/registry'
-import {drawImpact,drawTrail,ending,heavy,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
+import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
 import {spriteGroups} from '../characters/assets'
 import {presentation} from '../characters/presentation'
 
@@ -73,6 +73,7 @@ export class Court extends Phaser.Scene {
   private elapsed=0
   private trail:{x:number,y:number}[]=[]
   private hit?:Impact
+  private stop=new HitStop()
   private contact={ahead:0,height:0}
   private lastCue=''
   private barrelY=150
@@ -129,6 +130,7 @@ export class Court extends Phaser.Scene {
     this.steps=[new Footwork(),new Footwork()]
     this.trail=[]
     this.hit=undefined
+    this.stop=new HitStop()
     this.lastCue=''
     this.castMask=0
     this.frozen=false
@@ -153,6 +155,7 @@ export class Court extends Phaser.Scene {
     this.hit={kind,side:m.last,x:this.view.x(x),y,t:this.elapsed-age,palm:striker.hero==='engineer',
       direction:Math.atan2(b.vy-b.gravity*age,vx),powered:!!b.skill&&!ending(kind),
       overdrive:b.skill==='engineer'&&!ending(kind),recoil:!!striker.knock&&!ending(kind)}
+    this.stop.start(kind,age,{palm:this.hit.palm,overdrive:this.hit.overdrive,machine:!!this.practice&&kind==='serve'})
     this.playEffect(e,this.hit)
     if(!ending(kind))this.trail.push({x:this.hit.x,y})
     if(heavy(kind)&&!this.reducedMotion.matches){
@@ -167,6 +170,9 @@ export class Court extends Phaser.Scene {
     this.timeLeft+=Math.min(.06,dt/1000)
     while(this.timeLeft>=REAL_STEP){
       this.timeLeft-=REAL_STEP
+      // Consume wall time without running or clearing the next input.
+      // Hold prediction and AI too, outside the replayable physics step.
+      if(this.stop.advance(STEP)<STEP/2)continue
       const phase=m.phase,rally=m.rally,quality=m.ball.quality
       const effects=m.players.map(status)
       if(this.partner)this.inputs[1]=this.partner.input(m)
@@ -232,7 +238,7 @@ export class Court extends Phaser.Scene {
       oval(c,Math.round(view.x(b.x)),FLOOR,5,1,'#135961a0')
       if(hit)drawTrail(c,this.trail,hit)
     }
-    if(hit)drawImpact(c,hit,age,this.reducedMotion.matches)
+    if(hit)drawImpact(c,hit,this.stop.age,this.reducedMotion.matches)
     const angle = m.phase==='ready' ? Math.PI/2-.52*view.direction(m.players[m.server].facing)
       : Math.atan2(b.vy,view.direction(b.vx))
     if(!split&&(!practice||m.phase==='play'))shuttle(c,view.x(b.x),b.y,angle,!!this.castMask)

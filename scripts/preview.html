@@ -22,6 +22,8 @@ button[aria-pressed=true],#toggle{color:#121b31;background:var(--yellow);border-
 .group,nav{gap:.55cqw}
 nav button{transform:skew(-9deg);height:3.65cqw;padding:0 1.8cqw}
 nav span{transform:skew(9deg)}
+html:not([data-hero="engineer"]) :is([data-mode="lift"],[data-mode="idle"]){display:none}
+[data-hero="engineer"] nav button{padding-inline:1.15cqw}
 .stage{position:relative;isolation:isolate;overflow:hidden;background:#0a1433;box-shadow:0 0 0 .19cqw #374b6c;border-radius:.7cqw}
 canvas{display:block;image-rendering:pixelated}
 #scene{width:100%;aspect-ratio:1440/642}#scene canvas{width:100%!important;height:100%!important}
@@ -37,7 +39,6 @@ svg{width:1.7cqw;height:1.7cqw;fill:currentColor}
 h1 svg{width:2.85cqw}
 [data-hero="engineer"] h1::before{content:"⚙";font:3cqw/1 sans-serif;color:#ffad46}
 :is([data-hero="engineer"],[data-hero="magician"]) h1 svg{display:none}
-[data-hero="storm"] [data-mode="ground"]{display:none}
 [data-hero="magician"] h1::before{content:'♠';font:3.2cqw/1 Georgia;color:var(--yellow)}
 .controls{justify-content:space-between;margin:1.55cqw 0 1.3cqw}
 .controls .icon{width:3.85cqw;padding:0}
@@ -52,12 +53,15 @@ h1 svg{width:2.85cqw}
 .rail button[aria-pressed=true]{background:#2e3d46;border-color:var(--yellow);box-shadow:inset 0 -.29cqw var(--yellow),0 0 0 .08cqw var(--yellow)}
 .rail canvas{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .rail button:hover{border-color:white}
+.rail.picking button[aria-checked=false]{opacity:.45}
+.rail.picking button[aria-checked=true]::after{content:'✓';position:absolute;top:0;right:0;background:var(--cyan);color:#08132e;font-size:1.1cqw;padding:0 .28cqw}
+#export:disabled{opacity:.5;cursor:default}
+#pack button{font-size:1.3cqw;padding:0 1cqw}
 #help{display:flex;align-items:center;justify-content:center;gap:2.2cqw;margin-top:1.7cqw;font-size:1.22cqw;color:#a7b8d2}
 #help span{display:flex;align-items:center;gap:.4cqw}
 kbd{min-width:1.9cqw;text-align:center;font:bold 1.19cqw/1.5 monospace;background:#1a2840;border:1px solid #3c506e;padding:0 .41cqw;border-radius:.34cqw;color:#d6e6ff}
 #load{position:absolute;inset:0;display:grid;place-items:center;background:#0a1433;z-index:1}
-#load img:not([data-sheet="emperor-idle-v3"]){display:none}
-#load img{position:absolute;width:100%;height:90%;object-fit:contain}
+#load img{display:none}
 main:has(#load:not([hidden])) :is(nav,.controls,.rail,#help){visibility:hidden}
 [hidden]{display:none!important}
 @media(max-aspect-ratio:1/1){main{width:97vw}#help{display:none}button,nav button{font-size:2.2cqw;height:6cqw}.controls small{display:none}.controls .icon,.tools button{height:6cqw;min-width:6cqw;font-size:2cqw}.controls button.speed{font-size:2.2cqw}#toggle{width:13cqw}svg{width:2.5cqw;height:2.5cqw}}
@@ -72,12 +76,15 @@ main:has(#load:not([hidden])) :is(nav,.controls,.rail,#help){visibility:hidden}
 <button data-mode="run" aria-pressed="false"><span>奔跑</span></button>
 <button data-mode="smash" aria-pressed="false"><span>原地跳杀</span></button>
 <button data-mode="ground" aria-pressed="false"><span>平地挥拍</span></button>
+<button data-mode="lift" aria-pressed="false"><span>低手挑球</span></button>
+<button data-mode="idle" aria-pressed="false"><span>待机</span></button>
 </nav>
 </header>
 <div class="stage">
 <div id="scene" role="img" aria-label="雷霆帝君动作演示"></div>
 <div class="info"><strong id="phase">待机</strong><span id="count"></span></div>
 <div class="tools">
+<button id="overdrive" aria-pressed="false" hidden>强化扣杀</button>
 <button id="zoom" aria-pressed="false">实战比例</button>
 <button id="sound" aria-pressed="false">音效关</button>
 </div>
@@ -89,7 +96,11 @@ main:has(#load:not([hidden])) :is(nav,.controls,.rail,#help){visibility:hidden}
 <button id="toggle">暂停</button>
 <button class="icon" id="next" aria-label="下一帧" title="下一帧 (→)"><svg viewBox="0 0 20 20"><path d="M15 3h3v14h-3zM3 3l11 7L3 17z"/></svg></button>
 </div>
-<small>点击下方画格，查看关键姿势</small>
+<div id="pack" class="group" hidden>
+<button id="choose" aria-pressed="false">选帧</button>
+<button id="all" hidden>全选</button>
+<button id="export">导出帧图</button>
+</div>
 <div class="group" aria-label="播放速度">
 <button class="speed" data-speed="0.25" aria-pressed="false">0.25×</button>
 <button class="speed" data-speed="0.5" aria-pressed="false">0.5×</button>
@@ -97,7 +108,7 @@ main:has(#load:not([hidden])) :is(nav,.controls,.rail,#help){visibility:hidden}
 </div>
 </div>
 <div id="strip" class="rail" aria-label="动作关键帧"></div>
-<div id="help"><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd><kbd>→</kbd> 逐帧查看</span><span><kbd>R</kbd> 从头播放</span></div>
+<div id="help"><span>选帧后点击缩略图，按播放顺序导出透明 PNG</span><span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd><kbd>→</kbd> 逐帧查看</span><span><kbd>R</kbd> 从头播放</span></div>
 </main>
 <script>
 if (location.protocol === 'file:') {

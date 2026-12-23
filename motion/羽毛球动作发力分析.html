@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>羽球对决 · 动作发力分析</title>
+<style>
+:root{color-scheme:dark;--mint:#85ebcd;--gold:#ffc578;--ink:#eaf2f9;--dim:#aec2d3;--rule:#31465a}
+*{box-sizing:border-box}body{margin:0;background:#0b1521;color:var(--ink);font:16px/1.85 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1060px,94%);margin:auto;padding:42px 0 68px}header p{max-width:52em}h1,h2,h3{line-height:1.4;margin:0 0 12px}h1{font-size:clamp(28px,4vw,44px);letter-spacing:.03em}h2{font-size:25px}h3{font-size:18px;margin-top:24px;color:var(--mint)}p{margin:10px 0;color:#c8d7e5}b,strong{color:var(--ink)}a{color:var(--mint);text-underline-offset:4px}small,.minor{font-size:14px;color:var(--dim)}.label{font:bold 13px/2.4 ui-monospace,monospace;letter-spacing:.12em;color:var(--mint)}.gold{color:var(--gold)}
+nav,.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}nav{border-bottom:1px solid var(--rule);padding:10px 0 18px;margin-bottom:22px}nav a{text-decoration:none;color:var(--dim);font-size:15px;margin-right:13px}a:hover{color:#fff}button{font:inherit;font-size:15px;line-height:1.4;border:1px solid #395269;background:#142537;color:#d6e6f4;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{border-color:var(--mint)}button[aria-pressed=true]{color:#092028;background:var(--mint);border-color:var(--mint);font-weight:650}
+.lab{margin:16px 0 10px;display:grid;grid-template-columns:minmax(0,42%) 1fr;background:#152638;border:1px solid var(--rule);border-radius:16px;overflow:hidden}.view{display:grid;place-items:center;background:radial-gradient(closest-side,#29475a,#122538);position:relative}canvas{width:100%;max-width:440px;display:block}.copy{padding:24px;align-self:center}.copy p{min-height:5.6em}#frame{font:600 14px ui-monospace,monospace;color:var(--gold)}#jump{display:flex;gap:6px;flex-wrap:wrap;margin-top:15px}#jump button{font-size:13px;padding:5px 9px}.scrub{display:flex;align-items:center;gap:10px;margin-top:17px}.scrub button{padding:6px 12px}input{min-width:35px;flex:1;accent-color:var(--mint)}
+article{margin:36px auto 0;border-top:1px solid var(--rule);padding-top:30px;scroll-margin:8px}article>p,article>ul,article>ol{max-width:57em}aside{background:#162738;padding:14px 20px;border-left:3px solid var(--gold);margin:18px 0;color:#d4e5ee}table{font-size:15px;border-collapse:collapse;width:100%;text-align:left}td,th{padding:11px 12px;vertical-align:top;border-bottom:1px solid var(--rule)}th{color:var(--dim);font-weight:500}td:first-child{font-weight:600;color:var(--mint);width:16%}td{color:#d3e1ec}li{padding:4px 0;color:#c8d7e5}ul,ol{padding-left:1.45em}code{font:14px ui-monospace,monospace;overflow-wrap:anywhere;color:var(--gold)}
+@media(max-width:700px){main{width:92%;padding-top:20px}.lab{grid-template-columns:1fr}.view canvas{max-width:300px}.copy{padding:16px}.copy p{min-height:0}.bar{gap:5px}.bar button{padding:8px;font-size:14px}h2{font-size:21px}td,th{padding:8px 4px;font-size:14px}td:first-child{width:21%}.bar small{width:100%}nav{gap:7px}nav a{margin-right:7px}}
+</style>
+<main>
+<header><div class="label">羽球对决　/　角色动画研究　01</div>
+<h1>一拍球，身体怎么发力？</h1>
+<p>从右手正手、面向画面右方的侧视镜头出发。先确定球从哪里来、要往哪里去，再倒推站位、支撑脚、转体和出手。用机械师逐帧看，帝君和魔术师沿用同一套身体逻辑。</p>
+<nav><a href="#principles">判断方法</a><a href="#smash">跳杀</a><a href="#ground">地面正手</a><a href="#lift">挑球</a><a href="#run">跑动衔接</a><a href="#other">发球与变招</a><a href="#review">制作检查</a></nav></header>
+<div class="bar" id="tabs"><button data-key="smash">跳杀</button><button data-key="ground">地面正手</button><button data-key="lift">低手挑球</button><button data-key="run">跑步</button><small>逐帧观察 · 画面使用项目现有素材</small></div>
+<section class="lab">
+<div class="view"><canvas width="384" height="384" aria-label="机械师动作逐帧观察"></canvas></div>
+<div class="copy">
+<div id="frame"></div><h2 id="title" style="margin-top:12px"></h2>
+<p id="hint"></p><div id="jump"></div>
+<div class="scrub"><button id="prev" aria-label="上一帧">←</button><input id="seek" type="range" min="1" aria-label="查看帧"><button id="next" aria-label="下一帧">→</button></div>
+<div class="minor" id="source"></div>
+</div></section>
+<small>按 ← → 或拖动查看。滑条按姿势顺序排列，每格的实际时长可以不同。说明标出该阶段要观察的动作，现有素材也有待改进处。</small>
+<article id="principles"><div class="label">01　判断方法</div><h2>先看支撑和触球，再看手臂画得对不对</h2>
+<p>这次反复出现的错误有一个共同点。单看手，姿势像在挥拍。遮住手，肩、腰和脚却看不出正在打什么球。检查一拍时，先把人物缩小，依次看下面三件事。</p>
+<ol>
+<li><b>谁在支撑？</b> 脚还在地面时，看哪条腿承重、哪只脚蹬离。腾空后靠已有的起跳速度、身体各段的相对运动和转动来调整姿态。换腿可以平衡转体，身体不能凭空再蹬一次地。机械师若有额外推力，喷口方向和背包反应必须解释这次变化。</li>
+<li><b>谁先加速？</b> 大力过顶球先让髋与胸有相对转动，随后肩带肘向前，肘伸展、上臂内旋和前臂旋前共同加快拍头。各段有重叠。画面中最能说明发力的一刻，是肘已经向前、拍头还留在身后。平抽、挡网会显著缩短这个过程。</li>
+<li><b>速度去了哪里？</b> 触球前后看连续三张。掌心或拍头先接近球，穿过触点，再沿原弧线继续。球离开后手臂还有速度，身体也在转。等手臂减速到随挥终点再定势，腿仍可着地承重。</li>
+</ol>
+<aside><b>三种方向要分开看。</b> 手臂指向哪里、拍头沿什么方向运动、球从拍面向哪里离开，是三个不同的问题。跳杀可以向右上方伸手，同时拍头正在向前下方走，球向斜下方离开。挑球则从球下方向前上方送。</aside>
+<p>本文的“向左转”指角色自己的左侧。这个镜头下，右肩向球网送，左肩退到纵深，胸前可见面积减小，背包露得更多。右臂可以短暂挡住脸，随后从身前绕到左侧被躯干遮住。视线先跟住触球点再追出球，头和胸不必转同样的角度。右侧角色镜像时仍跟踪同一条击球臂。</p>
+<p class="minor">依据 <a href="https://www.mdpi.com/2076-3417/10/4/1248">King 等的跳杀运动学研究</a>，引拍时骨盆与胸廓的相对转动、触球时肩的旋转及加速阶段时长均与球速有关。相关性不能给出每个角色唯一的角度或帧数。</p>
+</article>
+<article id="smash"><div class="label">02　正手换腿跳杀</div><h2>起跳把身体送到球后，转体把掌面送过球</h2>
+<p>这里采用右手换腿跳杀。进入击球准备时左脚略前、右脚略后。应留出身前上方的击球空间。跑过头时，单靠折腕向下压会让手臂和球路互相矛盾。</p>
+<table><thead><tr><th>53 帧预览</th><th>身体、腿和重心</th><th>手臂、目光和节奏</th></tr></thead><tbody>
+<tr><td>01–08<br>制动</td><td>最后一步缩短，髋向后下方坐。右侧接住重量，踝随胫骨倾斜，后跟可以抬起。</td><td>抬眼找球，右肩后撤，双机械臂先为起跳让出空间。压低后有明确转折。</td></tr>
+<tr><td>09–12<br>蹬离</td><td>髋、膝和踝连续伸展，重心先开始向上，脚跟先起，前脚掌最后离地。</td><td>左臂开始找球，右肘向后打开。机械师喷口增强，与身体上升同拍。</td></tr>
+<tr><td>13–26<br>腾空架臂</td><td>胸廓展开，髋与肩错开。屈膝把脚收在身后，保留下一拍展开的余量。接近最高点时上下位移自然变小。</td><td>左手在前上方作参照，右肘留在肩后，前臂折起。身体仍在微调，避免手掌在头后反复摆动。</td></tr>
+<tr><td>27–28<br>启动</td><td>髋开始转，双腿在纵深交错。膝盖可以暂时重叠，两腿的身份始终连续。</td><td>左臂向躯干收，右肩向前送，肘先领。右掌还没追上来，这是最后的蓄力差。</td></tr>
+<tr><td>29<br>展开</td><td>右膝不再往胸前顶，右脚向下释放，左腿向后延伸。右腿的前移主要由换髋带出。</td><td>手臂从近侧掠过头部。右肘向前上方走，掌心仍落在肘的后侧，保留最后一段加速。</td></tr>
+<tr><td>30<br>击球</td><td>右肩、右髋和右腿一起拉开，双膝接近伸直，腿前后错开。避免把两膝锁死，避免踢出大跨步。</td><td>击球点高且略靠肩前。上臂内旋、肘伸开、前臂转动，掌心朝出球方向。球应从此刻向前下方飞离。</td></tr>
+<tr><td>31–33<br>随挥</td><td>躯干继续向左转并前倾，髋还在带动身体。膝盖刚开始放松。</td><td>先向前下穿过，再往左髋内收。先看到手掌，再看到肘，最后前臂被身体遮住。不能外侧绕圈、反向举掌或突然换手。</td></tr>
+<tr><td>34–39<br>下落</td><td>两脚分开寻找支撑，右脚在前、左脚在后。腿随着地面接近逐渐弯曲，留出触地后的屈膝余量。</td><td>收臂速度递减，背包随躯干回稳。喷口短促增强以表现缓冲，发梢继续跟随惯性。</td></tr>
+<tr><td>40–45<br>承重</td><td>左脚先触地，右脚随后在前方落稳。鞋底接地后髋继续下沉，膝踝一同屈曲，到最低点再回弹。</td><td>手臂已收，躯干继续吸收前冲。触地和蹲到底必须能区分。</td></tr>
+<tr><td>46–53<br>回稳</td><td>先卸力再回升。当前骨骼试作按约定最后直接切回左脚在前的准备姿势。</td><td>若将来制作连续复位，必须画出重心转移、空脚迈步和重新承重。不能把仍踩地的脚平移到另一侧。</td></tr>
+</tbody></table>
+<h3>用这版骨架检验“伸展”和“内收”</h3>
+<p>骨骼预览里，右膝从第 28 帧约 78° 屈曲，到第 29 帧约 45°，第 30 帧约 5°。左膝同期约 28°、15°、4°。第 36 帧约为 35° 和 27°，到第 45 帧才达到约 104° 和 116°。这是侧视骨架的投影角，伸直记作 0°。这条变化曲线只描述当前机械师的造型选择。</p>
+<p>在 384 像素画布上，右机械臂末端标记从第 29 帧的 (185, 39) 经第 30 帧的 (302, 58)，到第 31 帧的 (334, 150)。第 30 帧手臂仍斜指高处，末端已经在向下走。第 32 帧回到 (275, 217)，第 33 帧前臂进入遮挡。仅凭这条轨迹还不能确定球的角度，仍要核对掌面和游戏出球。</p>
+<aside><b>同一个击球点有三种编号。</b> 骨骼预览第 30 帧对应时间刻度 29（从零数），在骨骼版 36 格图集里是第 22 格。游戏当前视频版的标准高点是第 12 格，另外有两个接触角度。比较版本时对齐触球事件。</aside>
+<p class="minor">参照 <a href="https://badmintonner.nl/pdf/4.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf#page=74">BWF《Shuttle Time》手册，正文第 68–74 页</a>、<a href="https://journal.racketsportscience.org/index.php/ijrss/article/view/149">精英选手剪式跳落地研究</a>与<a href="https://www.mdpi.com/2076-3417/15/2/844">精英男选手跳杀差异研究</a>。不同起跳方式、来球和个人技术允许不同膝角、落脚顺序与随挥幅度。</p>
+</article>
+<article id="ground"><div class="label">03　地面正手 · 高远球与平抽</div><h2>脚在地上，转体就得有支点</h2>
+<p>同一个地面按键可以打出不同的回球。先判断击球点在头顶、胸前还是膝下。把侧身过顶挥拍一路压低，结果往往是胳膊贴着身体横扫，脚下还在做大力高远球的动作。</p>
+<h3>正手高远球 · 球要高、深</h3>
+<ol>
+<li><b>找位与侧身。</b> 先退到球后，左肩靠前，右肩向后打开，重量更多落到右脚。左手抬起帮助判断距离，右臂保留弯曲。让观众从胸前、肩线和腰带同时看出侧身。</li>
+<li><b>蹬转与领肘。</b> 右脚推地，右髋向前，胸廓接着转，左肘向肋旁收，右肘向上向前送。此刻右掌或拍头还在后方。支撑脚随转体碾转，不能把两只靴子都钉平再硬拧膝盖。</li>
+<li><b>向高处送。</b> 在右肩上方略靠前打到球，身体向上伸，拍面或掌面把球送向前上方。与跳杀相比，胸口保持更高，击球点不必抢得那么靠前。球离开后手臂仍能下落，不能从收拍低就倒推球也向下飞。</li>
+<li><b>转完再复原。</b> 右肩继续越过原来的位置，右手沿身体左侧减速，前脚承重，后跟释放。看见重量落稳再松肘、回肩、回到准备位。下一步跑动可以提前接管。</li>
+</ol>
+<p><b>当前机械师 24 格样板。</b> 第 1～5 格侧身引拍，6～8 格髋、肘、手依次追上，第 9 格是默认高点，10～17 格穿过并转到随挥终点，18～24 格恢复。第 9 格到第 10 格掌心仍向前伸。实战会按球的位置改用后面的接触姿势。</p>
+<p>以触球为零，标准样板从约 −190 毫秒开始准备，+180 毫秒到达定势，保持到 +360 毫秒，再用约 300 毫秒复原。保持的是随挥终点。若把停顿放在触球帧，出球后身体还会像撞墙一样顿住。</p>
+<h3>正手平抽 · 球要平、快</h3>
+<p>身体略压低，肘留在身前，拍头或掌心提前到胸肩高度。用短垫步把身体送到合适距离，小幅转肩、前臂回转、快速伸肘，向身前短促打穿。触球后仍沿原方向送一小段，立刻恢复在胸前防下一拍。这里可以没有明显换腿，也不应强行把整条手臂藏到左髋。</p>
+<p class="minor">对应 <a href="https://badmintonner.nl/pdf/4.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf#page=64">BWF 手册，正文第 64、70 页附近</a>及项目的<a href="../characters/engineer/ground.ts">机械师地面选帧</a>、<a href="../characters/common/ground.ts">共用随挥时间表</a>。</p>
+</article>
+<article id="lift"><div class="label">04　正手低手挑球</div><h2>先把手送到球下，再把球送高</h2>
+<p>挑球难画的地方是两种方向同时存在。人正往前下方跨步接球，拍头却需要从低处往前上方加速。若整个人先站直再抬手，球已经落到了手后面。</p>
+<table><thead><tr><th>当前 16 格</th><th>发力顺序与画面证据</th></tr></thead><tbody>
+<tr><td>01–04<br>到位</td><td>右手正手上网时，用右脚向来球方向跨出，前脚承重，后腿留在身后平衡。前髋下沉，身体向球靠近，肩与手舒展。肩后撤幅度服从剩余时间，近网急球只留很短的引拍。</td></tr>
+<tr><td>05–06<br>球下方</td><td>手臂顺着肩向前下伸，前臂先外转让击球面打开。右脚逐步制动，髋和胸开始向自身左侧回转，让右肩向前。保持肘到掌的距离，避免用弯肘把手提到胸口。</td></tr>
+<tr><td>07–09<br>穿过</td><td>在身前低点从球下方向前上方送。前臂转动、手指收紧配合拍头加速，机械师用腕轴调整掌面。触球后仍维持长臂，掌心先越过球，再开始向左上方收。这里变化最快。</td></tr>
+<tr><td>10–12<br>卸力</td><td>随髋胸转动，右肘自然弯曲，前臂越过身体中线。右肩跟过去，远侧肩退，背包露出更多。越到终点越慢，不能在外侧绕一圈。</td></tr>
+<tr><td>13–16<br>离开网前</td><td>前腿推地，髋回到支撑范围，手落回身前，身体向下一步打开。前脚仍承重时不能和后脚隔帧互换。</td></tr>
+</tbody></table>
+<p><b>节奏证据。</b> 样板从准备到默认触球有 21 个 60 Hz 刻度，触球到第 9 格只有 2 个刻度，第 12 格到第 13 格间隔 8 个刻度。默认第 7 格接触，极低球可以提前到第 6 格，较高的低手球可用第 8 格。按 16 张等速播放会丢掉这层差别。</p>
+<aside>本项目选择让主动挑球有清楚的左转和长臂随挥。急救球可以在弓步中只做短促的前臂动作。这里的“直”指手臂伸出去够远，肘仍有余量。正手挑球不需要每次都大幅扭腰。</aside>
+<p class="minor">参照 <a href="https://www.youtube.com/watch?v=ZDfaUrR0RY0">BWF Development 正手挑球示范</a>和<a href="https://badmintonner.nl/pdf/4.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf#page=55">BWF 手册，正文第 55 页</a>。</p>
+</article>
+<article id="run"><div class="label">05　预备、移动与起跳衔接</div><h2>脚步在为下一拍创造空间</h2>
+<p><b>预备与启动。</b> 膝髋放松，躯干稍向前，重量能向两边转移。对手即将击球时轻分腿、落下再推离。画面可以只用一格重心压低来表示启动。机械臂自然收在身体两侧，掌心放松，避免待机一直竖掌。</p>
+<p><b>直线跑动。</b> 一周期 16 格，两侧各 8 格。第一只脚前伸、触地、髋部经过支撑脚、后蹬、离地，再交给另一只脚。双臂与对侧腿协调摆动，肩带和髋线有小幅反向转动。双脚腾空时身体仍在向前，承重时鞋底在场地坐标中应基本不动。角色向前平移多少，支撑脚就要相对角色向后移多少。</p>
+<p><b>向后找位。</b> 追后场高球时先转侧身，目光留在来球上，采用并步或交叉步调整距离。游戏短距离可复用已有跑步循环，但倒放会把制动和蹬伸顺序调换，尤其不宜把最后两步直接倒放接跳杀。</p>
+<table><thead><tr><th>下一拍</th><th>最后一步怎样改变</th><th>最容易露馅的地方</th></tr></thead><tbody>
+<tr><td>助跑跳杀</td><td>提前缩步，侧身把右腿留在后面承重，水平速度转为向上蹬离。两脚的相对位置接上跳杀起步。</td><td>跑步腾空格突然接双脚踩地，或脚还向前滑、上身已经向上窜。</td></tr>
+<tr><td>上网挑球</td><td>右脚伸向前方接住身体，髋下沉，手同时伸向球下。完成后前腿把身体推回。</td><td>先刹停再伸手，或脚没有蹬地就整个人向后漂。</td></tr>
+<tr><td>站定高远</td><td>最后一步留出身前距离，右脚接重，胸口打开，左手先找球。</td><td>脚尖与膝盖方向相反，腰带没有转，肩膀单独搬到前面。</td></tr>
+<tr><td>接杀挡网</td><td>快速压低重心，缩短最后一步，击球面预先留在身前。</td><td>来球已经贴身，还在做后场大引拍。</td></tr>
+</tbody></table>
+<p class="minor">项目按位移推进跑步相位，见<a href="../characters/common/frames.ts">跑步取帧</a>。跨步与剪式跳教学见 <a href="https://badmintonner.nl/pdf/4.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf">BWF 手册第 5、7 模块</a>。</p>
+</article>
+<article id="other"><div class="label">06　同一套素材能复用到哪里</div><h2>先看能借用哪段动作，再决定补画多少</h2>
+<table><thead><tr><th>动作</th><th>支撑、击球与随挥</th><th>可以复用的部分</th></tr></thead><tbody>
+<tr><td>正手发高球</td><td>侧身站稳，后腿向前腿移重，球在身侧前方落下，拍从下向前上方加速，顺势送高。脚距稳定，不冲向球。</td><td>可借挑球的上送段，单独做站姿、落球与起手。机械师双手抓带时由游戏释放球，避免临时长出第三条机械臂。</td></tr>
+<tr><td>后场吊球 / 跳吊</td><td>同高远或杀球架势，最后控制拍面和拍头速度，让球越网后下落。保持身体转动，手臂随挥较短。跳吊照常换腿落地。</td><td>复用架拍和落地，将触球前最后几格到随挥另做。只把杀球整段减速会过早暴露意图。</td></tr>
+<tr><td>挡网 / 接杀</td><td>膝髋先降，肘在前，击球面提前迎球。借来球速度短挡，稳定拍面，触球后只少量前送或让拍，很快回到胸前。</td><td>防守准备、触球、短回收三段即可。抢到高点主动平抽时另走平抽分支。</td></tr>
+<tr><td>大跨步救球</td><td>距离不足才加大跨步，前腿接重，后腿拖后平衡。先够到球，短促托起，前脚再推回复位。身后被动球应收短引拍。</td><td>复用挑球低点或伸手拦截。能站着完成的球不应调用这一段。</td></tr>
+<tr><td>反手</td><td>仍是右手击球。手移到身体左侧，肘略向前，拇指一侧发力，前臂外转帮助送拍。接杀反手要短，挑高则继续向上。</td><td>可以共用腿和重心。掌背、握拍和前臂旋向需要独立姿势，整人镜像会换手。</td></tr>
+<tr><td>挥空</td><td>已经启动的手臂沿原弧线走完，保持跳跃相位。无球离拍、击中停顿或强化冲量。</td><td>共用挥击与下落。手臂收完后等待落地，不能重新架臂再打一次。</td></tr>
+</tbody></table>
+<p class="minor">技术参考 <a href="https://badmintonner.nl/pdf/4.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf">BWF 手册中正手高发球、平抽、吊球及反手防守章节</a>。机械掌替代球拍、跳跃助推、样板复用属于本项目的表现设计。</p>
+</article>
+<article id="review"><div class="label">07　制作与验收</div><h2>每次开画前先回答五个问题</h2>
+<ol>
+<li><b>球从哪里来，往哪里走？</b> 在独立参考层标出真实触点、出球方向以及前后两格的拍头或掌心。角色素材中不画球。</li>
+<li><b>身体靠什么移动？</b> 标明每只脚何时接重、蹬离、腾空、落地。把鞋底放回场地坐标看滑动，不能只看原地播放。助跑接跳杀还要比对头、背包、靴长与根节点。</li>
+<li><b>谁先动，谁后到？</b> 先画侧身蓄力、领肘、触球、穿过、卸力、重新承重。检查腰带、肩线、头和手的先后。把击球臂遮掉，仍应看得出在发力还是回稳。</li>
+<li><b>关节去了哪里？</b> 全程给左右手脚保留身份。检查肩、肘、腕、拇指和掌面，前景遮住脸、收臂进入远侧都要有连续经过。机械师本人双手抓带，机械臂从背包轴起，右臂主击、左臂平衡。帝君和魔术师还要检查拍柄从手心连到拍头。</li>
+<li><b>哪一段最快，哪一段允许停？</b> 对齐实际接触时刻后检查前后各两格，留出随挥尾巴和落地缓冲。原速看重心，慢速看关节，最后在游戏里试早击、晚击、挥空和中途移动。</li>
+</ol>
+<h3>这次核对发现的两个具体问题</h3>
+<p><b>发球有机会选到远伸救球。</b> <a href="../core/match.ts">正常发球起点</a>在身前 48、高 45。用这组值直接调用<a href="../characters/engineer/ground.ts">机械师地面选帧函数</a>，返回 <code>stepHigh</code>。函数优先检查了身前距离，后面的发球分支没有执行。下一次处理时，先区分发球和救球，再核对发球触点能否够到。这里验证的是选帧函数，未改实战。</p>
+<p><b>同一名字有不同计时方式。</b> <a href="../characters/engineer/smash.ts">游戏版跳杀</a>和<a href="engineer-rig-v2/图集时间表.json">骨骼试作</a>都是 36 格，却在不同格触球。游戏还会按高度进入不同姿势。导入新图集时需要分别对齐起跳、击球和触地三个事件，并去掉素材里已经包含的跳跃位移，避免角色在游戏跳高上再叠一次高度。</p>
+<aside><b>下一轮优先级</b>　先验证发球与接球分支，再打磨跑步接起跳、挑球接回位。把地面高远和低手挑球的触球前后各两格并排看，确认一个向高点伸、一个从低处托。最后再补平抽、挡网与吊球的短变化。</aside>
+<p class="minor">这份分析使用本地角色图集与骨骼预览。帧号均从 1 开始。研究材料用于判断运动原理，文中的节奏、遮挡和动作幅度为本游戏选择。<a href="#tabs">回到逐帧观察 ↑</a></p>
+</article></main>
+<script>
+const $=id=>document.getElementById(id)
+const tracks={
+smash:{n:53,start:30,src:'engineer-rig-v2/关节逐帧.png',size:384,cols:8,caption:'骨骼 V2 · 60 Hz 预览，未替换游戏',keys:[
+[1,'站稳','左脚在前，右脚在后。先看两只靴子和小腿能否接上，再看背包随谁移动。'],
+[8,'压低','髋降到准备低点，后跟抬起。到下一段身体转向上升，脚掌最后离地。'],
+[13,'离地','身体向上伸，左臂逐渐抬起瞄球，右肘打开。注意两条机械臂各自的肩轴。'],
+[20,'架臂','左臂向前上方指，右肘在后。胸口打开，膝盖收在身后，最高点附近位移逐渐变小。'],
+[27,'起转','髋开始换向，左臂收回，右肘先走。两腿在这个侧视角会交叠，盯住近侧护膝。'],
+[29,'领肘','右肘已经向前，掌还在肘后。右膝约屈 45°，正在向下舒展，脚没有往前踢。'],
+[30,'高点击球','右手向前上方够到球，掌的轨迹已向前下。右膝约屈 5°、左膝约屈 4°。前后各走一帧，观察掌心的方向变化。'],
+[31,'穿过','掌心先向前下穿过触点，再向左髋折回。身体继续转，双膝才开始放松。'],
+[33,'内收','近侧还能看到右肘，前臂已收进远侧。视线追球，背包转入画面，双脚逐渐找地。'],
+[40,'触地','左脚先接地，右脚随后在前落下。看鞋底停止下移后，髋是否仍然下降。'],
+[45,'缓冲','这时才蹲到最低。髋开始回升，双脚稳定承重。'],
+[53,'复位','本次试作保留直接切回预备姿势的处理。它是剪辑点，不是完整的换步示范。']]},
+ground:{n:24,start:9,caption:'游戏图集 · 标准过顶路线，按接触高度变换',keys:[
+[1,'准备','两脚分担重量，手臂保留活动空间。先确认能在肩前上方够到球。'],
+[4,'侧身','左侧抬起定位，右肩向后，躯干展开。关注左肩何时从前景退回去。'],
+[6,'蹬转','右髋和肩向前，肘开始领，手仍在后面。留意挥击前后腰带方向是否也改变。'],
+[9,'高点','默认触球姿势。支撑脚仍在地面，掌面够向高处。再往后一步，看手是否继续前送。'],
+[12,'过肩','手已降到身前。向下随挥不等于球也向下。对比高远球和杀球的接触位置与出球。'],
+[15,'内收','背包可见面积增大，击球臂向另一侧绕，后脚释放。手臂必须跟着肩走。'],
+[17,'定势','到这里才短暂停一下，让重心落稳。样板约在触球后 180 至 360 毫秒保持此姿势。'],
+[18,'回位','先把转体的余量卸掉，再松肘、降肩，回到可以向两边移动的站姿。']]},
+lift:{n:16,start:7,caption:'游戏图集 · 低手挑球，不含额外待机对照格',keys:[
+[1,'找球','准备往球的下方伸。看前脚和身体下沉的时机。'],
+[4,'探身','前腿承重，后腿平衡。躯干开始向前送，保持手臂可以伸到球下的距离。'],
+[6,'低点','掌心在身前低处打开。此刻如果弯肘往胸口提，下一格会失去向前托球的距离。'],
+[7,'挑起','右肩送到前面，手从下向前上方穿过。比较第 6、7、8 格，掌心走得最快，身体仍然较低。'],
+[9,'送长','接触后手还往前上方走，保持长臂。确认右腿没有突然变成另一条腿。'],
+[10,'左上收','肘开始弯，右肩继续向前，躯干向自己的左侧收。收臂的弧线逐渐减速。'],
+[12,'转完','手臂收在上方，腰带和背包都应体现转动。这里的保持给动作留下余量。'],
+[13,'回位','前脚推回，髋抬起，双手与肩慢慢落回。检查脚离地之后才改变位置。']]},
+run:{n:16,start:4,caption:'游戏图集 · 跑步按移动距离推进，半周期 8 格',keys:[
+[1,'前伸','前脚准备接地，另一侧手臂配平。看脚落下时膝盖有没有被锁住。'],
+[3,'承重','身体经过支撑脚，膝踝吸收落地速度。图集里人固定在中心，真正的滑脚要在移动场景里判断。'],
+[5,'蹬离','支撑脚由后跟抬起到脚尖离地，另一腿向前摆。别靠突然甩直小腿来制造跑速。'],
+[8,'腾步','后脚收起，另一脚向前准备触地。若接跳杀，应提前缩步，不从这里瞬间压成双脚深蹲。'],
+[9,'换侧','对比第 1 格，前后脚分工交换，肩、髋与头的起伏仍需接上。'],
+[12,'再次支撑','另一腿承重。前进速度越快，姿势切换越快，靴子与头部尺寸应保持稳定。'],
+[14,'再蹬离','髋越过支撑点，后脚推离。看第 16 格到第 1 格的衔接能否形成连续步幅。']]}
+}
+const ctx=document.querySelector('canvas').getContext('2d')
+let active,track,img,frame
+function go(n){
+ frame=Math.min(track.n,Math.max(1,n))
+ const phase=track.keys.filter(([a])=>a<=frame).at(-1)
+ $('frame').textContent='F'+String(frame).padStart(2,'0')+' / '+track.n
+ $('title').textContent=phase[1];$('hint').textContent=phase[2];$('seek').value=frame
+ for(const b of $('jump').children)b.setAttribute('aria-pressed',Number(b.value)===phase[0])
+ $('prev').disabled=frame===1;$('next').disabled=frame===track.n
+ ctx.clearRect(0,0,384,384)
+ if(!img.naturalWidth)return
+ const size=track.size||336,cols=track.cols||6,i=frame-1
+ const base=size===384?356:282
+ const scale=size===384?1:1.24,dy=356-base*scale
+ ctx.fillStyle='#234153';ctx.fillRect(0,356,384,28)
+ ctx.fillStyle='#507486';ctx.fillRect(0,356,384,1)
+ ctx.drawImage(img,i%cols*size,Math.floor(i/cols)*size,size,size,192-scale*size/2,dy,size*scale,size*scale)
+}
+function choose(key){
+ active=key;track=tracks[key];img=new Image()
+ $('source').textContent=track.caption;$('seek').max=track.n
+ for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.key===key)
+ $('jump').replaceChildren()
+ for(const [n,label] of track.keys){
+  const b=document.createElement('button');b.textContent=n+' '+label;b.value=n;b.onclick=()=>go(n);$('jump').append(b)
+ }
+ img.onload=()=>{if(active===key)go(frame)}
+ img.onerror=()=>{if(active===key)$('source').textContent='请从项目的 motion 目录打开本页以读取图集。'}
+ img.src=track.src||'../characters/engineer/assets/sprites/engineer-'+key+'.png'
+ go(track.start)
+}
+for(const b of $('tabs').querySelectorAll('button'))b.onclick=()=>choose(b.dataset.key)
+$('prev').onclick=()=>go(frame-1);$('next').onclick=()=>go(frame+1)
+$('seek').oninput=e=>go(+e.target.value)
+document.addEventListener('keydown',e=>{
+ if(e.target===$('seek')||e.metaKey||e.altKey||e.ctrlKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(frame+(e.key==='ArrowRight'?1:-1))}
+})
+choose('smash')
+</script>
+</html>

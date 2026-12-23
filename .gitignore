@@ -60,3 +60,6 @@ coverage/
 /client/assets/roster.webp
 /client/assets/storm.webp
 /client/assets/ultimate.webp
+
+# Full resolution working drawings, alongside the tracked sprite sources.
+/characters/*/assets/drafts/originals/

@@ -1,4 +1,4 @@
-import {empty,FLOOR,Match,STEP,type Input,type Side} from './match.ts'
+import {empty,FLOOR,Match,SMASH_DECAY,STEP,type Input,type Side} from './match.ts'
 import type {Lineup} from '../characters/registry.ts'
 
 export const feeds={clear:'高远球',drop:'网前球',smash:'杀球',random:'随机'}
@@ -8,7 +8,7 @@ type Feed=Exclude<Settings['feed'],'random'>
 const profiles={
   clear:{target:100,y:150,time:1.42,drag:.65,lift:486},
   drop:{target:204,y:150,time:.97,drag:2.4,lift:137},
-  smash:{target:106,y:108,time:.67,drag:.72,lift:38}
+  smash:{target:106,y:108,time:.67,drag:SMASH_DECAY.normal/.67,lift:38}
 }
 const power={slow:.8,normal:1,fast:1.18}
 export const muzzleX=348

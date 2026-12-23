@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Match,RUN_SPEED} from '../core/match.ts'
 import {views} from '../client/perspective.ts'
 import {Footwork} from '../client/footwork.ts'
-import {strideOffset,runningGrip} from '../characters/storm/animation.ts'
+import {strideOffset,runningGrip} from '../characters/storm/rig.ts'
 
 test('both perspectives animate the same stride, then plant at a wall',()=>{
   const p=new Match().players[1]
@@ -232,3 +232,34 @@ test('the racket stays in front through the entire running cycle',()=>{
     previous=head
   }
 })
+
+for(const hero of ['engineer','magician']){
+  test(hero+' holds the standing finish past contact without locking inputs',()=>{
+    const hit={kind:'clear',age:0,ahead:3,height:66,color:'white'}
+    for(const action of ['rest','run','jump','buffer','stun','hit']){
+      const m=new Match(0,[hero,'storm']),p=m.players[0],step=new Footwork()
+      step.pose(p,0,hit)
+      assert.equal(step.pose(p,.25),13)
+      assert.equal(step.followThrough.age,.25)
+      assert.equal(p.swing,0)
+      assert.equal(p.recovery,0)
+      if(action==='rest'){
+        assert.equal(step.pose(p,.55),13)
+        assert.equal(step.followThrough.age,.55)
+        assert.equal(step.pose(p,.66),8)
+      }else if(action==='hit'){
+        assert.equal(step.pose(p,.3,{...hit,kind:'block',height:25}),9)
+        assert.equal(step.followThrough.kind,'block')
+        assert.equal(step.followThrough.age,0)
+        continue
+      }else{
+        if(action==='run')Object.assign(p,{run:1,x:p.x+6})
+        if(action==='jump')Object.assign(p,{height:10,vy:120})
+        if(action==='buffer')Object.assign(p,{buffer:.19,swing:.27})
+        if(action==='stun')p.stun=.2
+        assert.notEqual(step.pose(p,.3),13)
+      }
+      assert.equal(step.followThrough,undefined)
+    }
+  })
+}

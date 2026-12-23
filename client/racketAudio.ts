@@ -17,14 +17,15 @@ const voices:Record<Strike,[number,number,number,number,number]>={
   net:                [145, 375,.19,.011,.32]
 }
 const buffers=new Map<Strike,AudioBuffer>()
-function sample(ctx:AudioContext,kind:Strike){
+const palmBuffers=new Map<Strike,AudioBuffer>()
+function sample(ctx:AudioContext,kind:Strike,palm:boolean){
   const [body,ping,noise,decay,level]=voices[kind]
   const heavy=kind==='smash'||kind==='perfect'
   const hz=ctx.sampleRate
   const buffer=ctx.createBuffer(1,Math.ceil(hz*.36),hz)
   const data=buffer.getChannelData(0)
   const tau=2*Math.PI
-  let last=0,soft=0
+  let last=0,soft=0,low=0
   for(let i=0;i<data.length;i++){
     const t=i/hz
     const n=Math.random()*2-1
@@ -36,19 +37,33 @@ function sample(ctx:AudioContext,kind:Strike){
     const air=soft*Math.min(1,t/.013)*Math.exp(-t/(heavy?.056:.026))
     const bass=heavy?.48*Math.sin(tau*(72*t+.52*(1-Math.exp(-t/.01))))*Math.exp(-t/.055):0
     const ring=kind==='block'?.22*Math.sin(tau*2420*t)*Math.exp(-t/.072):0
-    const dry=frame*.52+noise*(snap+.48*air)+strings*.23+bass+ring
+    let dry=frame*.52+noise*(snap+.48*air)+strings*.23+bass+ring
+    if(palm){
+      // A dropping fundamental and its second harmonic keep the thump
+      // audible on small speakers. Vent pressure as the ram bottoms out.
+      low+=.043*(n-low)
+      const phase=tau*(61*t+1.56*(1-Math.exp(-t/.012)))
+      const piston=(Math.sin(phase)+.44*Math.sin(2*phase))*Math.exp(-t/.084)
+      const metal=(Math.sin(tau*746*t)+.7*Math.sin(tau*1820*t))*Math.exp(-t/.012)
+      const vent=(low*3+soft*.38)*Math.exp(-Math.abs(t-.058)/.038)
+      const brake=Math.max(0,t-.093)
+      const latch=(Math.sin(tau*184*brake)+.52*Math.sin(tau*575*brake))*Math.exp(-brake/.021)
+      dry=piston*1.06+frame*.49+metal*.36+noise*snap+vent*.83+latch*.38
+    }
     data[i]=level*Math.tanh(dry)*Math.min(1,t/.00045)
   }
   // A short reflection adds weight without a long tail over the next return.
   const delay=Math.round(hz*.047)
-  for(let i=data.length-1;i>=delay;i--)data[i]+=data[i-delay]*(heavy?.16:.08)
+  for(let i=data.length-1;i>=delay;i--)data[i]+=data[i-delay]*(palm?.09:heavy?.16:.08)
   return buffer
 }
-export function playStrike(ctx:AudioContext,kind:Strike,x:number){
-  let buffer=buffers.get(kind)
+export function playStrike(ctx:AudioContext,kind:Strike,x:number,palm=false){
+  const mechanical=palm&&(kind==='perfect'||kind==='smash')
+  const bank=mechanical?palmBuffers:buffers
+  let buffer=bank.get(kind)
   if(!buffer){
-    buffer=sample(ctx,kind)
-    buffers.set(kind,buffer)
+    buffer=sample(ctx,kind,mechanical)
+    bank.set(kind,buffer)
   }
   const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
   source.buffer=buffer

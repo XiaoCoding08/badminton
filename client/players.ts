@@ -50,7 +50,10 @@ export function drawPlayer(c:Ctx,p:Player,id:number,t:number,motion:PlayerMotion
     c.rotate(-.19*recoil)
     c.translate(Math.sin(age*42)*1.25*(1-age),0)
   }
-  if(id===8&&!reduced)c.scale(1,(celebrate?1.04:1)+.012*Math.sin(t*4))
+  if(id===8&&!reduced){
+    const bob=p.hero==='engineer'?0:.012*Math.sin(t*4)
+    c.scale(1,(celebrate?1.04:1)+bob)
+  }
   presentation[p.hero??'storm'].draw(c,p,t,{
     id,feet,age:overheadAge(motion),hit,progress,height:p.height,vy:p.vy,
     landing:motion.landing,freeSwing,reduced

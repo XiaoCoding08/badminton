@@ -1,15 +1,81 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,FLOOR,empty,STEP,KNOCK,SLOW,RUN_SPEED} from '../core/match.ts'
+import {Match,FLOOR,empty,STEP,KNOCK,SLOW,RUN_SPEED,GAME_SPEED} from '../core/match.ts'
 import {OnlineMatch} from '../network/online.ts'
 import {Practice} from '../core/practice.ts'
 import {Footwork} from '../client/footwork.ts'
-import {engineerPose} from '../characters/engineer/animation.ts'
+import {HitStop} from '../client/impact.ts'
+import {actions,breathDuration,engineerPose} from '../characters/engineer/animation.ts'
+import {thrust} from '../characters/engineer/thrusters.ts'
+import {drawPalmTrail} from '../characters/engineer/palmTrail.ts'
+import {indexClips,CELL,COLUMNS} from '../characters/common/sheet.ts'
 import {overheadAge} from '../characters/common/overhead.ts'
+import {checkEngineerScale} from '../scripts/sprite-scale.ts'
 
 const idle=[empty(),empty()]
 const lineup=['engineer','engineer']
 const hit={dir:0,shot:'clear'}
+test('jump trail samples just the two preceding gauntlets, fading out at the turn',()=>{
+  const slots=indexClips(actions)
+  const samples=[],stack=[]
+  let tip,width
+  const c={
+    globalAlpha:.8,
+    save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+    translate(){},beginPath(){tip=undefined},clip(){},fill(){},
+    quadraticCurveTo(u,v,x,y){tip={x,y}},
+    lineTo(x,y){
+      if(tip)width=Math.max(width,Math.hypot(x-tip.x,y-tip.y))
+    },
+    ellipse(x,y,rx,ry){assert.ok(Number.isFinite(x+y)&&rx>=8&&rx<=14&&ry>=8&&ry<9)},
+    drawImage(sheet,x,y){
+      assert.equal(sheet,'smash')
+      samples.push({index:(y*COLUMNS+x)/CELL,alpha:this.globalAlpha})
+    }
+  }
+  for(const name of Object.keys(slots)){
+    samples.length=0
+    width=0
+    drawPalmTrail(c,{smash:'smash'},slots,name,0,0)
+    const i=slots[name].index
+    const active=['strike','driveThrough','press','snap','cross'].includes(name)
+    assert.deepEqual(samples.map(s=>s.index),active?[i-2,i-1]:[],name)
+    // Both edges meet at the tail and span the palm and forearm at the front.
+    assert.ok(active?width>=18&&width<=24:width===0,name)
+    if(active){
+      assert.ok(samples[0].alpha<samples[1].alpha)
+      assert.equal(samples[1].alpha<.15,name==='cross')
+    }
+    assert.equal(c.globalAlpha,.8)
+    assert.equal(stack.length,0)
+  }
+})
+test('backpack thrust fades on ascent, then brakes only before touchdown',()=>{
+  const power=(height,vy)=>thrust({height,vy})
+  assert.ok(power(5,260)>power(22,200))
+  assert.equal(power(40,130),0)
+  assert.equal(power(52,0),0)
+  assert.equal(power(40,-130),0)
+  assert.ok(power(22,-200)>0)
+  assert.ok(power(5,-260)>power(22,-200))
+  assert.ok(power(5,-260)<power(5,260))
+  assert.equal(power(0,-270),0)
+  assert.equal(thrust({height:5,vy:260,reduced:true}),0)
+})
+test('breathing reverses smoothly and yields immediately to movement and strokes',()=>{
+  const rest={id:8,feet:8,height:0,vy:0,progress:0}
+  const poses=[]
+  for(let ms=0;ms<=breathDuration*1000;ms+=10){
+    const {name,x,y}=engineerPose(rest,ms/1000)
+    assert.equal(x,0)
+    assert.equal(y,0)
+    if(poses.at(-1)!==name)poses.push(name)
+  }
+  assert.deepEqual(poses,[...actions.idle,...actions.idle.slice(0,-1).reverse()])
+  assert.equal(engineerPose(rest).name,'idle')
+  assert.equal(engineerPose({...rest,feet:0},1.2).name,actions.run[0])
+  assert.equal(engineerPose({...rest,age:-.19},1.2).name,'guard')
+})
 function play(m,i,input){
   m.step(i?[empty(),input]:[input,empty()])
 }
@@ -129,6 +195,88 @@ test('a guest replays the mechanical smash and knockback without a second charge
   assert.deepEqual(history.get(guest.tick),guest.state.players)
   assert.equal(host.state.players[0].x,guest.state.players[0].x)
 })
+test('sprite export catches a small takeoff and an isolated bad frame without penalising crouches',()=>{
+  const areas={idle:[11735],run:Array(16).fill(10900),smash:Array(36).fill(11000)}
+  // Measurements from the original short takeoff and the recalibrated poses.
+  areas.smash.splice(0,6,10820,9477,9128,9120,9261,9713)
+  assert.throws(()=>checkEngineerScale(areas),/起跳与跑步/)
+  areas.smash.splice(0,6,12419,10880,10448,10459,10611,11108)
+  assert.doesNotThrow(()=>checkEngineerScale(areas))
+  areas.smash[2]=8000
+  assert.throws(()=>checkEngineerScale(areas),/第 3 帧/)
+})
+
+test('standard jump smash visits all 36 cells in order and meets the shuttle on cell 22',()=>{
+  const poses=[]
+  for(let ms=-120;ms<=1500;ms++){
+    const age=(ms-345)/1000,u=Math.max(0,Math.min(1,ms/710))
+    const hit=age<0?undefined:{kind:'perfect',ahead:17,height:62,age}
+    const pose=engineerPose({id:ms<0?9:age<0?10:ms<710?12:15,progress:0,
+      height:208*u*(1-u),vy:208*(1-2*u)/.71,age:ms<0?undefined:age,hit,
+      landing:ms<710?undefined:(ms-710)/1000})
+    if(pose.name!==poses.at(-1))poses.push(pose.name)
+    if(ms===345){
+      assert.equal(poses.length,22)
+      assert.equal(pose.name,'strike')
+      assert.ok(Math.abs(pose.x)<1,'standard contact should not kick the whole rig backward')
+      assert.ok(Math.hypot(pose.palm.x-hit.ahead,pose.palm.y+hit.height)<1)
+    }
+  }
+  assert.equal(actions.smash.length,36)
+  assert.deepEqual(poses,[...actions.smash,'idle'])
+})
+
+test('rig crosses the forearm after cell 25 and resets after landing compression',()=>{
+  const pose=age=>engineerPose({id:12,height:50,vy:-5,progress:0,hit:{age,kind:'perfect',ahead:17,height:62}})
+  for(const [ms,index] of [[0,21],[23,21],[24,22],[44,23],[64,24],[89,25],[114,26],[140,27]]){
+    const body=pose(ms/1000)
+    assert.equal(body.name,actions.smash[index])
+    assert.equal(Boolean(body.palm),index<25)
+  }
+  const step=new Footwork(),p=new Match(0,lineup).players[0]
+  step.pose({...p,height:5},.95,{age:.21,kind:'perfect',ahead:17,height:62})
+  const poses=[]
+  for(let tick=0;tick<=46;tick++){
+    const id=step.pose(p,1+tick/60)
+    const {name}=engineerPose({id,landing:step.landing,hit:step.followThrough,progress:0,height:0,vy:0})
+    if(poses.at(-1)!==name)poses.push(name)
+  }
+  assert.deepEqual(poses,[...actions.smash.slice(31),'idle'])
+})
+
+test('the extra recovery steps yield to movement and a new grounded hit',()=>{
+  for(const action of ['move','hit','jump']){
+    const step=new Footwork(),p=new Match(0,lineup).players[0]
+    step.pose({...p,height:4},.95,{age:.19,kind:'perfect',ahead:17,height:62})
+    step.pose(p,1)
+    const hit=action==='hit'?{kind:'clear',age:0,ahead:3,height:66}:undefined
+    if(action==='move'){p.x+=2;p.run=1}
+    if(action==='jump'){p.height=2;p.vy=245}
+    step.pose(p,1.32,hit)
+    assert.equal(step.landing,undefined)
+    assert.notEqual(step.followThrough?.kind,'perfect')
+  }
+})
+
+test('a practice clear reaches the overhead transition just before a perfect smash',()=>{
+  const m=new Practice(lineup,{feed:'clear',speed:'normal'}),foot=new Footwork()
+  const poses=[]
+  for(let tick=0;tick<=310;tick++){
+    play(m,0,{dir:0,jump:tick===270,shot:tick===310?'clear':undefined})
+    if(tick%2===0)continue
+    const p=m.players[0],id=foot.pose(p,tick*STEP,undefined,m)
+    const {name}=engineerPose({id,age:overheadAge(foot),progress:0,height:p.height,vy:p.vy})
+    if(poses.at(-1)!==name)poses.push(name)
+  }
+  assert.equal(m.ball.quality,'perfect')
+  assert.deepEqual(poses.slice(-6),['draw','pull','loadPalm','lead','cock','whip'])
+  const p=m.players[0],ahead=m.ball.x-p.x,height=FLOOR-p.height-m.ball.y
+  const pose=engineerPose({id:12,progress:0,height:p.height,vy:p.vy,
+    hit:{age:0,kind:'perfect',ahead,height}})
+  assert.ok(Math.hypot(pose.x,pose.y)<3,'the rig must not jump again on impact')
+  assert.ok(Math.hypot(pose.palm.x-ahead,pose.palm.y+height)<=4.01)
+})
+
 test('actual feed prepares the right elbow before input and stays in follow-through after a whiff',()=>{
   const m=new Practice(lineup,{feed:'clear',speed:'normal'}),foot=new Footwork()
   const poses=[]
@@ -156,13 +304,13 @@ test('planted forehand transfers weight through the backpack and never teleports
   const poses=[]
   const m=new Practice(lineup,{feed:'clear',speed:'normal'}),foot=new Footwork()
   let contact
-  for(let tick=0;tick<370;tick++){
+  for(let tick=0;tick<415;tick++){
     play(m,0,tick===320?hit:empty())
     const p=m.players[0],b=m.ball
     if(m.events.includes('clear'))contact={kind:'drive',height:FLOOR-b.y,ahead:b.x-p.x}
     const stroke=contact&&p.swing?{...contact,age:.21-p.swing}:undefined
     const id=foot.pose(p,tick*STEP,stroke,m)
-    const pose=engineerPose({id,hit:stroke,age:overheadAge(foot),feet:foot.feet,height:0,vy:0,progress:0})
+    const pose=engineerPose({id,hit:stroke??foot.followThrough,age:overheadAge(foot),feet:foot.feet,height:0,vy:0,progress:0})
     assert.equal(pose.x,0)
     assert.equal(pose.y,0)
     if(pose.name==='meet'){
@@ -171,27 +319,57 @@ test('planted forehand transfers weight through the backpack and never teleports
     }
     if(poses.at(-1)!==pose.name)poses.push(pose.name)
   }
-  assert.deepEqual(poses,['idle','guard','rock','point','drawBack','driveHip','leadElbow','reachUp',
-    'meet','accelerate','diagonal','level','sweepDown','drawIn','farHip','pivotBack','unwind','easeBack','square','idle'])
+  assert.deepEqual(poses,['idle','guard','braceUp','rock','point','drawBack','driveHip','leadElbow','reachUp',
+    'meet','accelerate','diagonal','level','sweepDown','dipPalm','drawIn','farHip','finishTurn','pivotBack',
+    'releaseElbow','unwind','easeBack','lowerArm','restArms','square','idle'])
 })
 
 test('low lifts rise from the floor, drives start level and blocks stop short',()=>{
   function path(kind,ahead,height){
     const poses=[]
-    for(let i=0;i<210;i++){
+    for(let i=0;i<660;i++){
       const action=standing({kind,ahead,height,age:i/1000})
       if(poses.at(-1)!==action.name)poses.push(action.name)
       assert.equal(action.x,0)
     }
     return poses
   }
-  assert.deepEqual(path('clear',17,6),['floorSave','knee','waist','liftOut','check','square'])
-  assert.deepEqual(path('drive',22,41),['level','sweepDown','drawIn','unwind','easeBack','square'])
+  assert.deepEqual(path('clear',17,6),actions.lift.slice(5))
+  assert.deepEqual(path('clear',20,18),actions.lift.slice(6))
+  assert.equal(path('weak',30,5)[0],'lunge')
+  assert.ok(!actions.lift.includes(path('serve',17,45)[0]))
+  assert.deepEqual(path('drive',22,41),['drive','level','sweepDown','drawIn','unwind','easeBack','square'])
   assert.deepEqual(path('block',17,30),['waist','easeBack','square'])
   assert.equal(path('drop',4,65)[0],'meet')
   const far=standing({kind:'clear',ahead:48,height:37,age:0})
   assert.equal(far.name,'stepFlat')
   assert.ok(Math.hypot(far.palm.x-48,far.palm.y+37)<4)
+})
+
+test('short practice feed plays the rig lift in order and only follows through after contact',()=>{
+  for(const playShot of [true,false]){
+    const m=new Practice(lineup,{feed:'drop',speed:'normal'}),foot=new Footwork(),p=m.players[0]
+    p.x=188
+    const poses=[]
+    let contact
+    for(let tick=0;tick<395;tick++){
+      const shot=playShot&&m.phase==='play'&&m.last===1&&FLOOR-m.ball.y<=20
+      play(m,0,shot?hit:empty())
+      if(m.last===0&&!contact)contact={kind:'clear',ahead:m.ball.x-p.x,height:FLOOR-m.ball.y,tick}
+      const age=contact?(tick-contact.tick)*STEP:Infinity
+      const stroke=age<.21?{...contact,age}:undefined
+      const id=foot.pose(p,tick*STEP,stroke,m)
+      const pose=engineerPose({id,age:overheadAge(foot),hit:stroke??foot.followThrough,progress:0,height:0,vy:0})
+      if(poses.at(-1)!==pose.name)poses.push(pose.name)
+      if(age===0){
+        assert.equal(pose.name,'knee')
+        assert.ok(Math.hypot(pose.palm.x-contact.ahead,pose.palm.y+contact.height)<3)
+      }
+      if(age>=.19&&age<.31)assert.equal(pose.name,'liftTurn')
+    }
+    assert.equal(actions.lift.length,16)
+    assert.deepEqual(poses,['idle',...actions.lift.slice(0,playShot?16:6),'idle'])
+  }
 })
 
 test('a buffered smash defence stays low until contact on either side',()=>{
@@ -229,5 +407,46 @@ test('holding forward can soften the push without cancelling it, then recover be
     assert.ok((p.x-x)*p.facing>0)
     assert.ok(p.slow>0)
     assert.equal(p.stun,0)
+  }
+})
+
+test('the rig plants its boots before takeoff and uses a single jump height',()=>{
+  for(const vy of [150,-150]){
+    let prev=0
+    for(let height=1;height<=52;height++){
+      const pose=engineerPose({id:10,progress:0,height,vy})
+      const visible=height-pose.y
+      assert.ok(visible>=prev&&visible<=height)
+      if(height<=19)assert.equal(visible,0)
+      if(height>=38)assert.equal(visible,height)
+      prev=visible
+    }
+  }
+  const drive=standing({kind:'drive',age:0,ahead:22,height:41})
+  assert.ok(Math.hypot(drive.palm.x-22,drive.palm.y+41)<3)
+})
+
+test('at 60 Hz the high smash shows elbow lead and keeps the downward extension visible',()=>{
+  for(let phase=0;phase<1;phase+=.125){
+    const seen=[]
+    const stop=new HitStop()
+    stop.start('perfect',0,{palm:true})
+    let motionTime=0
+    for(let frame=-7;frame<=9;frame++){
+      const clock=(frame+phase)*GAME_SPEED/60
+      if(frame>=0)motionTime+=stop.advance(frame===0?clock:GAME_SPEED/60)
+      const age=frame<0?clock:motionTime
+      const hit=age<0?undefined:{kind:'perfect',age,ahead:17,height:62}
+      const p=engineerPose({id:hit?12:11,age,height:51,vy:0,hit,progress:0})
+      if(p.name!==seen.at(-1)?.name)seen.push(p)
+    }
+    const first=seen.findIndex(p=>p.name==='lead')
+    const arc=seen.slice(first,first+8)
+    assert.deepEqual(arc.map(p=>p.name),['lead','cock','whip','strike','driveThrough','press','snap','cross'])
+    const [a,b,c,d]=arc.slice(3,7).map(p=>p.palm)
+    assert.ok(a.y<b.y&&b.y<c.y&&c.y<d.y)
+    assert.ok(a.x<b.x&&b.x<c.x&&c.x>d.x)
+    assert.ok(b.y-a.y<18&&c.y-b.y<18)
+    assert.equal(arc.at(-1).palm,undefined)
   }
 })

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天才机械师 · 跑步</title>
+<style>
+*{box-sizing:border-box}body{--mint:#86efdb;--sun:#ffc476;--quiet:#a7bdce;margin:0;color:#eef4fa;background:#0c1622;font:15px system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 18px}header,aside,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,aside{justify-content:space-between}h1{font-size:21px;margin:0}small,footer{font-size:13px;color:var(--quiet)}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+figure{border-radius:13px;background:#162c40;margin:0;overflow:hidden;position:relative}
+canvas{width:100%;display:block}figcaption{position:absolute;top:12px;left:14px;font-weight:600}
+b{color:var(--mint);margin-right:8px}button{font:inherit;color:inherit;background:#17293c;border:1px solid #31475e;border-radius:8px;cursor:pointer;padding:8px 13px}
+button:hover{border-color:var(--mint)}button[aria-pressed=true]{background:#134044;color:var(--mint);border-color:#408581}
+#play{min-width:78px;background:var(--mint);color:#0e2933;font-weight:600}
+#bones{margin-left:auto}#count{color:var(--sun);font:600 16px Menlo,monospace}
+aside{margin-top:18px}input{accent-color:var(--mint);width:100%;margin:12px 0 16px}
+#keys{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+#keys button{font-size:13px;padding:8px 0}#keys b{display:block;margin:0 0 4px;font:600 13px Menlo,monospace}
+#keys [data-planted] b{color:var(--sun)}footer{text-align:center;line-height:1.8;margin-top:16px}
+@media(max-width:720px){main{padding:16px 9px}section{gap:6px}figcaption{top:6px;left:8px;font-size:11px}
+button{padding:7px 9px;font-size:14px}#bones{margin:0}#keys{grid-template-columns:repeat(4,1fr)}
+header small{font-size:12px}#keys b{display:inline;margin-right:4px;font-size:11px}#keys button{font-size:12px}h1{font-size:18px}}
+</style>
+<main>
+<header><h1>天才机械师　跑步</h1><small>16 帧循环　·　每步 48 场地单位</small></header>
+<section>
+<figure><figcaption><b>A</b>骨骼新版</figcaption><canvas width="384" height="384" id="rig"></canvas></figure>
+<figure><figcaption><b>B</b>游戏现版</figcaption><canvas width="384" height="384" id="game"></canvas></figure>
+</section>
+<nav>
+<button id="prev" aria-label="上一帧">←</button><button id="play">暂停</button><button id="next" aria-label="下一帧">→</button>
+<button data-rate=".25" aria-pressed="false">¼×</button><button data-rate=".5" aria-pressed="false">½×</button><button data-rate="1" aria-pressed="true">1×</button>
+<button id="reverse" aria-pressed="false">后退</button><button id="bones" aria-pressed="false">显示关节</button>
+</nav>
+<aside><div><strong id="count"></strong>　<span id="phase"></span></div><small id="time"></small></aside>
+<input id="bar" type="range" min="1" max="16" value="1" aria-label="逐帧查看">
+<nav id="keys"></nav>
+<footer>空格播放或暂停　·　方向键逐帧查看　·　橙色帧号表示脚掌着地<br>两侧按相同位移播放。打开关节后，青色为右侧，金色为左侧。</footer>
+</main>
+<script>
+const {frames,cells,fps,step}=/*DATA*/
+const images=/*IMAGES*/.map(path=>{const img=new Image();img.src=path;return img})
+const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0')
+const n=cells.length,wrap=v=>(v%n+n)%n
+let index=0,clock=0,last=0,playing=true,reverse=false,bones=false,rate=1
+function draw(){
+ const cell=cells[index],m=frames[index]
+ for(const [j,id] of ['rig','game'].entries()){
+  const c=$(id).getContext('2d')
+  c.clearRect(0,0,384,384);c.fillStyle='#203c4f';c.fillRect(0,356,384,28)
+  c.fillStyle='#47677a';c.fillRect(0,356,384,1)
+  c.fillStyle='#6093a5'
+  for(let x=-(cell.distance*4)%96;x<384;x+=96)c.fillRect(x,365,28,2)
+  c.fillStyle=cell.support?'#06152188':'#06152155'
+  c.beginPath();c.ellipse(187,358,cell.support?75:64,5,0,0,Math.PI*2);c.fill()
+  const s=j?336:384,cols=j?6:4,scale=j?4/3:1
+  c.drawImage(images[j],index%cols*s,Math.floor(index/cols)*s,s,s,192-scale*s/2,356-scale*(j?282:356),s*scale,s*scale)
+  if(bones&&!j){
+   function chain(pts,col){
+    c.strokeStyle=c.fillStyle=col;c.lineWidth=6;c.beginPath()
+    for(const p of pts)c.lineTo(...p)
+    c.stroke()
+    for(const p of pts){c.beginPath();c.arc(...p,10,0,2*Math.PI);c.fill()}
+   }
+   c.save();c.scale(384/1440,384/1440)
+   chain([m.hip,m.farHip,[(m.hip[0]+m.farHip[0])/2,m.hip[1]],m.neckPivot],'white')
+   for(const [k,color] of ['#67fce4','#ffc068'].entries()){
+    chain(k?m.leftArm:m.rightArm,color)
+    chain([k?m.farHip:m.hip,m.feet[k].knee,m.feet[k].ankle],color)
+   }
+   c.restore()
+  }
+ }
+ $('bar').value=index+1;$('count').textContent=pad(index+1)+' / '+n
+ $('phase').textContent=cell.label
+ $('time').textContent=(cell.support?cell.support+'脚支撑':'双脚腾空')+'　·　'+Math.round(fps*rate*10)/10+' 帧/秒'
+ for(const b of $('keys').children)b.setAttribute('aria-pressed',b.value==index)
+}
+function play(on){playing=on;last=0;$('play').textContent=on?'暂停':'播放'}
+function go(i){play(false);index=wrap(i);clock=index;draw()}
+function loop(t){
+ if(playing){
+  if(last)clock=wrap(clock+(reverse?-1:1)*Math.min(t-last,100)*fps*rate/1000)
+  last=t
+  const i=wrap(Math.round(clock))
+  if(i!==index){index=i;draw()}
+ }
+ requestAnimationFrame(loop)
+}
+cells.forEach((cell,i)=>{
+ const button=document.createElement('button')
+ button.value=i;button.innerHTML='<b>'+pad(i+1)+'</b>'+cell.label
+ if(cell.support)button.dataset.planted=''
+ button.onclick=()=>go(i);$('keys').append(button)
+})
+$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1)
+$('play').onclick=()=>play(!playing)
+$('reverse').onclick=()=>{reverse=!reverse;$('reverse').setAttribute('aria-pressed',reverse)}
+$('bones').onclick=()=>{bones=!bones;$('bones').setAttribute('aria-pressed',bones);draw()}
+$('bar').oninput=e=>go(Number(e.target.value)-1)
+for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{
+ rate=+b.dataset.rate
+ for(const other of document.querySelectorAll('[data-rate]'))other.setAttribute('aria-pressed',other===b)
+ draw()
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();play(!playing)}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1))}
+})
+Promise.all(images.map(im=>im.decode())).then(()=>{draw();requestAnimationFrame(loop)}).catch(()=>{$('phase').textContent='预览加载失败'})
+</script></html>

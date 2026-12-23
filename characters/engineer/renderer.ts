@@ -1,26 +1,18 @@
-import {engineerPose,engineerFrames,type MechFrame} from './animation'
-import {prepareFrames} from '../common/prepareFrames'
+import {engineerPose,actions,type MechFrame} from './animation'
+import {drawCell,indexClips,type Sheets} from '../common/sheet'
 import {box} from '../../client/pixels'
 import type {DrawBody} from '../common/render'
+import {drawPalmTrail} from './palmTrail'
 
-let engineer:ReturnType<typeof prepareFrames<MechFrame>>
-export function prepare(sheets:Record<string,CanvasImageSource>){
-  engineer=prepareFrames(sheets,engineerFrames,{
-    thresholds:{stride:244},
-    clips:{
-      stepHigh:[502,408,engineerFrames.stepHigh.right,engineerFrames.stepHigh.bottom],
-      stepFlat:[engineerFrames.stepFlat.left,engineerFrames.stepFlat.top,596,260],
-      stepLow:[620,1030,engineerFrames.stepLow.right,engineerFrames.stepLow.bottom],
-      stepFold:[engineerFrames.stepFold.left,engineerFrames.stepFold.top,708,1010]
-    }
-  })
-}
+export const slots=indexClips<MechFrame>(actions)
+let sheets:Sheets
+export function prepare(images:Sheets){sheets=images}
 
 export const draw:DrawBody=(c,p,t,motion)=>{
   const {reduced}=motion
-  const action=engineerPose(motion)
-  const frame=engineer[action.name]
-  c.drawImage(frame.image,action.x+frame.x/3,action.y+frame.y/3,frame.image.width/3,frame.image.height/3)
+  const action=engineerPose(motion,reduced?0:t)
+  if(!reduced&&slots[action.name].sheet==='smash')drawPalmTrail(c,sheets,slots,action.name,action.x,action.y)
+  drawCell(c,sheets,slots[action.name],action.x,action.y)
   if(p.charges&&!reduced){
     for(let i=0;i<5;i++){
       const u=(t*2.7+i*.37)%1

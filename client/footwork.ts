@@ -1,6 +1,8 @@
+import {settleDuration} from '../characters/engineer/smash.ts'
 import {FLOOR,type Player,type Match} from '../core/match.ts'
-import {groundLead} from '../characters/engineer/ground.ts'
-import {overheadHit} from '../characters/common/overhead.ts'
+import {groundEnd} from '../characters/common/ground.ts'
+import {groundLead,liftLead} from '../characters/engineer/ground.ts'
+import {overheadAge,overheadHit} from '../characters/common/overhead.ts'
 import {landingDuration} from '../characters/common/jump.ts'
 import {heavy,type Swing} from './impact.ts'
 
@@ -13,6 +15,8 @@ function prepare(m:Match,side:Player['side']){
   const closing=b.vy+p.vy
   if(height<35||closing<=0||b.smash)return
   if(p.hero==='engineer'&&!p.height){
+    // A short feed can enter overhead range just before the low windup.
+    if(b.drop&&!p.buffer)return
     // The shuttle accelerates down and loses horizontal speed. Forecast
     // the top of the standing window, including on a buffered return.
     const drop=Math.max(0,height-66)
@@ -34,7 +38,10 @@ function prepare(m:Match,side:Player['side']){
     const travel=Math.max(0,lead)
     const dx=(b.x+b.vx*travel-p.x)*p.facing
     if(p.height<35||lead>.14||dx< -5||dx>50)return
-    return -Math.max(.029,lead,.029+(49-height)*.008)
+    // Allow the single overhead transition at the high contact window.
+    // Do not hold that blurred drawing as an unplayed shuttle falls.
+    const whip=.02
+    return -Math.max(whip,lead,whip+(62-height)*.008)
   }
   // A buffered standing return can meet a clear at the top of the
   // playable window. Leave enough time to raise the elbow by then.
@@ -70,7 +77,9 @@ export class Footwork {
   private jumpWhiff=false
   private swingLead=.14
   private contactTime=0
-  followThrough?:Swing
+  private airHit?:Swing
+  private groundFinish?:{start:number,hit?:Swing}
+  get followThrough(){return this.airHit??this.groundFinish?.hit}
   landing?:number
   private pointStart?:number
   feet?:number
@@ -94,12 +103,13 @@ export class Footwork {
   pose(p:Player,t:number,hit?:Swing,match?:Match){
     const delta=this.x===undefined?0:(p.x-this.x)*p.facing
     this.x=p.x
+    const landingEnd=p.hero==='engineer'?settleDuration:landingDuration
     const air=p.height>0
     if(this.airborne!==air){
       this.dust={x:p.x,t,small:false}
       this.returned=false
       if(air){
-        this.followThrough=undefined
+        this.airHit=undefined
         this.jumpWhiff=false
       }else this.landed=t
     }
@@ -116,22 +126,24 @@ export class Footwork {
     if(!moving)this.distance=0
     const stride=Math.floor(this.distance/12)
     this.feet=undefined
-    const previousLead=this.turnTime
+    const previousLead=this.turnTime!==undefined&&this.turnTime<0?this.turnTime:undefined
     this.turnTime=undefined
     this.landing=undefined
     // The attack timer can expire well before touchdown. Continue the
     // visual follow-through without extending the input lock or hit cue.
-    if(p.stun||p.buffer||(!air&&(t-this.landed>=landingDuration||moving&&!p.recovery))){
-      this.followThrough=undefined
+    const newGroundHit=!air&&p.hero==='engineer'&&hit&&hit.age<t-this.landed
+    if(p.stun||p.buffer||newGroundHit||(!air&&(t-this.landed>=landingEnd||moving&&!p.recovery))){
+      this.airHit=undefined
     }else if(hit&&air){
-      this.followThrough=overheadHit(hit)?{...hit}:undefined
+      this.airHit=overheadHit(hit)?{...hit}:undefined
       this.contactTime=t-hit.age
     }
-    if(this.followThrough){
-      this.followThrough.age=t-this.contactTime
+    if(this.airHit){
+      this.airHit.age=t-this.contactTime
       if(!air)this.landing=t-this.landed
     }
     if(p.stun){
+      this.groundFinish=undefined
       this.jumpWhiff=false
       this.freeSwing=undefined
       return air?14:15
@@ -147,11 +159,19 @@ export class Footwork {
     if(hit||newStroke)this.jumpWhiff=false
     if(air&&this.freeSwing!==undefined&&(p.hero==='magician'||p.hero==='engineer'))this.jumpWhiff=true
     if(!air&&this.jumpWhiff){
-      if(t-this.landed>=landingDuration||(moving&&!p.swing))this.jumpWhiff=false
+      if(t-this.landed>=landingEnd||(moving&&!p.swing))this.jumpWhiff=false
       else this.landing=t-this.landed
     }
 
+    // Keep the visual finish separate from the simulation's input lock.
+    // A new stroke, footwork or interruption supersedes the old finish.
+    const planted=!air&&!moving&&this.landing===undefined&&!p.cutIn&&
+      (p.hero==='magician'||p.hero==='engineer')&&match?.phase!=='over'&&match?.phase!=='point'
+    if(!planted||p.buffer||hit)this.groundFinish=undefined
     if(hit){
+      if(planted){
+        this.groundFinish={start:t-hit.age,hit:{...hit}}
+      }
       if(hit.ahead< -5){
         if(air)this.returned=true
         else this.feet=moving?stride:hit.height>30?8:9
@@ -182,13 +202,30 @@ export class Footwork {
       // an overhead whiff, then jump straight to a crouch at contact.
       if(p.hero==='engineer'&&!air&&match.phase==='play'&&!match.pending&&match.last!==p.side){
         const {ball:b,players}=match,receiver=players[p.side]
-        const ahead=(b.x-receiver.x)*receiver.facing
-        if((b.smash||FLOOR-b.y<35)&&b.vy>0&&ahead>=-16&&ahead<49+Math.abs(b.vx)*.1&&(!moving||p.buffer)){
-          return 9
+        const ahead=(b.x-receiver.x)*receiver.facing,height=FLOOR-b.y
+        if(b.vy>0&&(!moving||p.buffer)){
+          // Load the palm as a short feed descends. Keep the smash guard
+          // separate and let actual contact alone start the follow-through.
+          if(!b.smash&&(b.drop||height<35)){
+            const fall=Math.max(0,height-18)
+            const lead=2*fall/(b.vy+Math.sqrt(b.vy*b.vy+2*b.gravity*fall))
+            const travel=b.drag?-Math.expm1(-b.drag*lead)/b.drag:lead
+            const dx=ahead+receiver.facing*b.vx*travel
+            if(lead<=liftLead&&dx>=-5&&dx<=49){
+              this.groundFinish=undefined
+              this.turnTime=-Math.max(1/60,lead)
+              return 15
+            }
+          }
+          if((b.smash||height<35)&&ahead>=-16&&ahead<49+Math.abs(b.vx)*.1){
+            this.groundFinish=undefined
+            return 9
+          }
         }
       }
       this.turnTime=prepare(match,p.side)
       if(this.turnTime!==undefined){
+        this.groundFinish=undefined
         if(!air)this.feet=moving?stride:8
         return 11
       }
@@ -203,9 +240,23 @@ export class Footwork {
         }
         this.turnTime=.21-(.21+this.swingLead)*this.freeSwing/.27
       }
+      if(planted){
+        const age=overheadAge(this)
+        if(age!==undefined&&age>=0)this.groundFinish={start:t-age}
+      }
       if(air)this.returned=true
       else this.feet=moving?stride:8
       return this.freeSwing>.20?11:this.freeSwing>.115?12:13
+    }
+    if(this.groundFinish){
+      const age=t-this.groundFinish.start
+      if(age<groundEnd){
+        if(this.groundFinish.hit)this.groundFinish.hit.age=age
+        else this.turnTime=age
+        this.feet=8
+        return 13
+      }
+      this.groundFinish=undefined
     }
     if(air){
       if(this.returned||p.recovery>0||(!p.buffer&&p.swing>0))return 14

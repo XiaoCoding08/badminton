@@ -10,4 +10,11 @@ export function frame(sheet:string,left:number,top:number,right:number,bottom:nu
   return {sheet,left,top,right,bottom,root,floor,unit,tip}
 }
 
+// A stride is still 96 court units. Split each of the eight distance
+// intervals at its midpoint, in both directions of travel.
+export const runSubsteps=2
+export function runFrame<T>(steps:readonly T[],feet:number,progress:number){
+  return steps[feet*runSubsteps+(progress>=.5?1:0)]
+}
+
 export const runningArm=[3,2,2,3,7,6,6,7]

@@ -1,7 +1,38 @@
-import {FLOOR, type Event, type Match, type Side} from '../core/match.ts'
+import {FLOOR, STEP, type Event, type Match, type Side} from '../core/match.ts'
 import {box,line,oval,type Ctx} from './pixels.ts'
 
 export type Strike='serve'|'clear'|'drive'|'drop'|'slice'|'block'|'smash'|'perfect'|'weak'|'floor'|'net'
+
+// Fixed steps, independent of rendering rate. Use the resolved shot, so
+// a blocked smash feels like a block and a missed swing never stops time.
+const stopTicks:Record<Strike,number>={
+  perfect:6,smash:4,drive:2,clear:2,drop:1,slice:1,block:1,weak:1,serve:1,floor:0,net:0
+}
+type StopOptions={machine?:boolean,palm?:boolean,overdrive?:boolean}
+
+export class HitStop {
+  private left=0
+  age=0
+  start(kind:Strike,age=0,{machine,palm,overdrive}:StopOptions={}){
+    this.age=age
+    // If a remote snapshot is already in flight, don't pin the shuttle
+    // in mid-air or apply an old contact a second time.
+    this.left=0
+    if(machine||age>=STEP/2||ending(kind))return
+    // Overdrive belongs to the outgoing ball, even on the last charge.
+    // A low powered smash is classified as weak but still uses a charge.
+    const extra=palm?(heavy(kind)?2:1)+(overdrive?4:0):0
+    this.left=(stopTicks[kind]+extra)*STEP
+  }
+  // Return the part of the interval available for motion. Sparks and
+  // audio run from contact, while the simulation and both rigs wait.
+  advance(dt:number){
+    this.age+=dt
+    const held=Math.min(this.left,dt)
+    this.left-=held
+    return dt-held
+  }
+}
 
 // Read the resolved return, never just the key. A buffered smash can still
 // become a weak lift, and a drop can turn into a last-second block.
@@ -43,12 +74,45 @@ function ring(c:Ctx,x:number,y:number,angle:number,r:number,scale:number,color:s
   }
 }
 
+// Keep the hitting side clear: the edge of the gauntlet should stay
+// visible while the sparks move away on either side of the shuttle.
+function palmSmash(c:Ctx,hit:Impact,age:number,reduced:boolean){
+  const perfect=hit.kind==='perfect'
+  const t=age/(perfect?.16:.13)
+  if(t>=1)return
+  const color=impactColor(hit),scale=(perfect?1:.84)*(reduced?.68:1)
+  const u=Math.cos(hit.direction),v=Math.sin(hit.direction)
+  const point=(x:number,y:number):[number,number]=>[
+    hit.x+scale*(x*u-y*v),hit.y+scale*(x*v+y*u)]
+  const spread=1-(1-t)**3
+  c.save()
+  c.globalAlpha=Math.min(1,1.55*(1-t))
+  for(const side of [-1,1]){
+    for(const [i,[dx,dy]] of [[35,11],[22,18],[7,21]].entries()){
+      const d=side*dy*(side===-1&&i===1?1.17:1)
+      const from=.08+.89*spread,to=from+(.36-.05*i)*(1-t)
+      const a=point(dx*from,d*from),b=point(dx*to,d*to)
+      line(c,...a,...b,color,t<.28?2:1)
+      if(t<.5)line(c,...a,...point(dx*(from+to)/2,d*(from+to)/2),white)
+      if(!reduced)box(c,...point(dx*(to+.14),d*(to+.14)),2,2,i?color:white)
+    }
+  }
+  const core=Math.max(0,1-age/.052)
+  if(core>0){
+    const [x,y]=point(2,0)
+    line(c,x,y,...point(15*core,0),color,3)
+    oval(c,x,y,Math.ceil(4*scale*core),Math.ceil(4*scale*core),white)
+  }
+  c.restore()
+}
+
 export function drawImpact(c:Ctx,hit:Impact,age:number,reduced:boolean){
   const {x,y,kind,direction}=hit
   const strong=heavy(kind),perfect=kind==='perfect',block=kind==='block'
   const small=kind==='weak'||kind==='drop'||kind==='net'
   const t=age/(perfect?.29:strong||block?.24:small?.14:.19)
   if(t<0||t>=1)return
+  if(hit.palm&&strong)return palmSmash(c,hit,age,reduced)
   const color=impactColor(hit)
   const extent=(perfect?38:strong?30:block?24:small?13:19)*(reduced?.68:1)
   const spread=1-(1-t)**3

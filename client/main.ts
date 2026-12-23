@@ -93,7 +93,7 @@ function beep(hz:number,duration:number,delay=0,end=hz){
 }
 court.playEffect=(e,impact,caster)=>{
   if(impact){
-    if(!muted&&audio)playStrike(audio,impact.kind,impact.x)
+    if(!muted&&audio)playStrike(audio,impact.kind,impact.x,impact.palm)
     if(impact.overdrive){
       beep(172,.25,0,48)
       beep(810,.08,.015,190)

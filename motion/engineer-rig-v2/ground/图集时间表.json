@@ -1,0 +1,258 @@
+{
+  "cell": 336,
+  "columns": 6,
+  "anchor": [
+    168,
+    282
+  ],
+  "cells": [
+    {
+      "frame": 1,
+      "name": "guard",
+      "label": "预备",
+      "ms": -190,
+      "duration": 30,
+      "palm": [
+        -10.49,
+        -25.58
+      ]
+    },
+    {
+      "frame": 2,
+      "name": "braceUp",
+      "label": "后移",
+      "ms": -160,
+      "duration": 25,
+      "palm": [
+        -17.96,
+        -24.59
+      ]
+    },
+    {
+      "frame": 3,
+      "name": "rock",
+      "label": "压低",
+      "ms": -135,
+      "duration": 26,
+      "palm": [
+        -29.14,
+        -28.68
+      ]
+    },
+    {
+      "frame": 4,
+      "name": "point",
+      "label": "侧身",
+      "ms": -109,
+      "duration": 25,
+      "palm": [
+        -35.36,
+        -40.38
+      ]
+    },
+    {
+      "frame": 5,
+      "name": "drawBack",
+      "label": "架臂",
+      "ms": -84,
+      "duration": 24,
+      "palm": [
+        -29.99,
+        -50.02
+      ]
+    },
+    {
+      "frame": 6,
+      "name": "driveHip",
+      "label": "蹬转",
+      "ms": -60,
+      "duration": 20,
+      "palm": [
+        -21.11,
+        -51.94
+      ]
+    },
+    {
+      "frame": 7,
+      "name": "leadElbow",
+      "label": "领肘",
+      "ms": -40,
+      "duration": 19,
+      "palm": [
+        -17.08,
+        -58.47
+      ]
+    },
+    {
+      "frame": 8,
+      "name": "reachUp",
+      "label": "蓄势",
+      "ms": -21,
+      "duration": 21,
+      "palm": [
+        -14.45,
+        -60.97
+      ]
+    },
+    {
+      "frame": 9,
+      "name": "meet",
+      "label": "高点击球",
+      "ms": 0,
+      "duration": 23,
+      "palm": [
+        9.76,
+        -67.41
+      ]
+    },
+    {
+      "frame": 10,
+      "name": "accelerate",
+      "label": "前送",
+      "ms": 23,
+      "duration": 22,
+      "palm": [
+        25.57,
+        -59.74
+      ]
+    },
+    {
+      "frame": 11,
+      "name": "diagonal",
+      "label": "穿过",
+      "ms": 45,
+      "duration": 23,
+      "palm": [
+        33.14,
+        -48.5
+      ]
+    },
+    {
+      "frame": 12,
+      "name": "level",
+      "label": "过肩",
+      "ms": 68,
+      "duration": 22,
+      "palm": [
+        34.65,
+        -34.07
+      ]
+    },
+    {
+      "frame": 13,
+      "name": "sweepDown",
+      "label": "随挥",
+      "ms": 90,
+      "duration": 23,
+      "palm": [
+        29.19,
+        -23.55
+      ]
+    },
+    {
+      "frame": 14,
+      "name": "dipPalm",
+      "label": "下落",
+      "ms": 113,
+      "duration": 22,
+      "palm": [
+        19.27,
+        -19.19
+      ]
+    },
+    {
+      "frame": 15,
+      "name": "drawIn",
+      "label": "左收",
+      "ms": 135,
+      "duration": 23,
+      "palm": [
+        9.64,
+        -21.4
+      ]
+    },
+    {
+      "frame": 16,
+      "name": "farHip",
+      "label": "入髋",
+      "ms": 158,
+      "duration": 22
+    },
+    {
+      "frame": 17,
+      "name": "finishTurn",
+      "label": "定势",
+      "ms": 180,
+      "duration": 180
+    },
+    {
+      "frame": 18,
+      "name": "pivotBack",
+      "label": "松肩",
+      "ms": 360,
+      "duration": 43
+    },
+    {
+      "frame": 19,
+      "name": "releaseElbow",
+      "label": "回转",
+      "ms": 403,
+      "duration": 43
+    },
+    {
+      "frame": 20,
+      "name": "unwind",
+      "label": "松肘",
+      "ms": 446,
+      "duration": 43,
+      "palm": [
+        -1.5,
+        -22.45
+      ]
+    },
+    {
+      "frame": 21,
+      "name": "easeBack",
+      "label": "回收",
+      "ms": 489,
+      "duration": 43,
+      "palm": [
+        -4.05,
+        -22.08
+      ]
+    },
+    {
+      "frame": 22,
+      "name": "lowerArm",
+      "label": "落跟",
+      "ms": 532,
+      "duration": 43,
+      "palm": [
+        -6.92,
+        -23.41
+      ]
+    },
+    {
+      "frame": 23,
+      "name": "restArms",
+      "label": "回正",
+      "ms": 575,
+      "duration": 43,
+      "palm": [
+        -8.95,
+        -25.13
+      ]
+    },
+    {
+      "frame": 24,
+      "name": "square",
+      "label": "预备",
+      "ms": 618,
+      "duration": 42,
+      "palm": [
+        -10.49,
+        -25.58
+      ]
+    }
+  ]
+}

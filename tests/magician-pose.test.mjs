@@ -1,6 +1,7 @@
+import {gallery} from '../characters/magician/drafts.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {gallery,magicianPose} from '../characters/magician/animation.ts'
+import {magicianPose} from '../characters/magician/animation.ts'
 import {overheadAge} from '../characters/common/overhead.ts'
 import {Footwork} from '../client/footwork.ts'
 import {FLOOR,Match,STEP} from '../core/match.ts'
@@ -14,20 +15,20 @@ const stroke=(age,ahead=17,height=62,air=52)=>sample({
 const tip=({bat})=>[bat.x+bat.reach*Math.cos(bat.angle),-bat.y-bat.reach*Math.sin(bat.angle)]
 
 test('the magician uses self-contained frames with the painted strings inside the crop',()=>{
-  assert.equal(Object.keys(gallery).length,82)
+  assert.equal(Object.keys(gallery).length,99)
   for(const f of Object.values(gallery)){
-    assert.ok(existsSync(new URL('../characters/magician/assets/sprites/magician-'+f.sheet+'.webp',import.meta.url)))
+    assert.ok(existsSync(new URL('../characters/magician/assets/drafts/magician-'+f.sheet+'.webp',import.meta.url)))
     assert.ok(f.left<f.root&&f.root<f.right&&f.top<f.floor)
     if(!f.tip)continue
     const x=f.root+f.unit*f.tip.x,y=f.floor+f.unit*f.tip.y
     assert.ok(f.left<x&&x<f.right&&f.top<y&&y<f.bottom)
   }
 })
-test('eight individual poses are selected by footwork, including backpedalling',()=>{
-  const frames=Array.from({length:8},(_,feet)=>sample({feet}).name)
-  assert.equal(new Set(frames).size,8)
-  assert.deepEqual(frames.map(name=>name.slice(-1)),['R','R','R','R','L','L','L','L'])
-  for(const [i,name] of frames.entries())assert.equal(sample({feet:i,progress:.999}).name,name)
+test('sixteen individual poses are selected by footwork, including backpedalling',()=>{
+  const frames=Array.from({length:16},(_,i)=>sample({feet:i>>1,progress:i%2/2}).name)
+  assert.equal(new Set(frames).size,16)
+  assert.deepEqual(frames.map(name=>name.slice(-1)),[...Array(8).fill('R'),...Array(8).fill('L')])
+  for(let i=15;i>=0;i--)assert.equal(sample({feet:i>>1,progress:i%2/2+.499}).name,frames[i])
 })
 test('complete airborne poses turn away after the forward swing and recover on the floor',()=>{
   const frames=[.001,.03,.055,.07,.09,.115,.135,.155,.18,.2].map(t=>stroke(t).name)
@@ -103,7 +104,7 @@ test('an unplayed jump lowers the racket without a sudden back-facing finish',()
 function jumpFrames(at,shot='clear',step=1,second=-1){
   const match=new Match(1,['magician','storm']),p=match.players[0],motion=new Footwork()
   const frames=[]
-  for(let i=0;i<150;i++){
+  for(let i=0;i<(second===-1?150:200);i++){
     match.step([{dir:0,jump:i===0,shot:i===at||i===second?shot:undefined},{dir:0}])
     if(i%step)continue
     const id=motion.pose(p,i*STEP,undefined,match)
@@ -136,7 +137,7 @@ test('a missed jump stroke never winds up again when its timer expires',()=>{
 test('landing preserves an unplayed jump and yields to a new ground stroke',()=>{
   assert.deepEqual(jumpFrames(-1),['pushOff','spring','rise','lift','float','coil','arch','coil','float','lift','rise','guard','load','idle'])
   const frames=jumpFrames(28,'clear',1,98)
-  assert.deepEqual(frames.slice(-5),['across','returnLow','returnFlat','returnUp','idle'])
+  assert.deepEqual(frames.slice(-8),['finishTurn','releaseElbow','returnLow','guideGrip','returnFlat','liftGrip','returnUp','idle'])
 })
 
 test('the compact overhead poses stay registered to the same airborne baseline',()=>{
@@ -160,25 +161,26 @@ test('the full jump uses 36 distinct drawings and never repeats a phase out of o
   }
 })
 
-const standing=['readyStep','openChest','pointUp','loadArm','elbowUp','top','meet','press',
-  'flatArc','downArc','hipArc','across','returnLow','returnFlat','returnUp']
+const standing=['readyStep','raiseHead','openChest','pointUp','loadArm','elbowUp','unfold',
+  'top','snapForward','meet','press','flatArc','swingDown','downArc','hipArc','turnWrist',
+  'across','finishTurn','releaseElbow','returnLow','guideGrip','returnFlat','liftGrip','returnUp']
 
-function standingClear(at){
+function standingClear(at,step=1){
   const match=new Practice(['magician','storm'],{feed:'clear',speed:'normal'})
   const p=match.players[0],motion=new Footwork(),poses=[]
   while(match.phase==='ready')match.step([{dir:0}])
   let contactTick,contact
-  for(let t=0;t<180;t++){
+  for(let t=0;t<240;t++){
     match.step([{dir:0,shot:t===at?'clear':undefined}])
     if(match.last===0&&!contact){
       contactTick=t
       contact={kind:'drive',height:FLOOR-match.ball.y,ahead:match.ball.x-p.x}
     }
-    if(t%2)continue
+    if(t%step)continue
     const age=(t-contactTick)*STEP
     const hit=contact&&age<.21?{...contact,age}:undefined
     const id=motion.pose(p,t*STEP,hit,match)
-    const frame=sample({id,hit,feet:motion.feet,
+    const frame=sample({id,hit:hit??motion.followThrough,feet:motion.feet,
       age:overheadAge({hit,turnTime:motion.turnTime,freeSwing:motion.freeSwing})})
     assert.equal(frame.y,0)
     if(frame.name!==poses.at(-1))poses.push(frame.name)
@@ -191,8 +193,12 @@ test('a planted buffered clear passes through the full arc without delaying cont
   for(const tick of [147,151]){
     const {poses,contactTick}=standingClear(tick)
     assert.equal(contactTick,tick)
-    assert.deepEqual(poses.slice(poses.indexOf('top')),[...standing.slice(5),'idle'])
+    assert.deepEqual(poses.slice(poses.indexOf('top')),[...standing.slice(7),'idle'])
   }
+  // At 60 Hz the arc may skip short cels, but never revisit one.
+  const sampled=standingClear(130,2).poses.slice(1,-1)
+  assert.ok(sampled.includes('top')&&sampled.length>=20)
+  assert.deepEqual(sampled,standing.filter(name=>sampled.includes(name)))
   for(const name of standing){
     const f=gallery[name]
     assert.ok(Math.abs(f.floor-f.bottom)/f.unit<2.5,name)
@@ -201,14 +207,14 @@ test('a planted buffered clear passes through the full arc without delaying cont
 
 test('a planted whiff follows through once, an unplayed high feed unwinds before contact',()=>{
   const waiting=standingClear(-1).poses
-  assert.deepEqual(waiting,['idle','readyStep','openChest','pointUp','loadArm','pointUp','openChest','readyStep','idle'])
+  assert.deepEqual(waiting,['idle',...standing.slice(0,5),...standing.slice(0,4).reverse(),'idle'])
   assert.deepEqual(standingClear(12).poses,['idle',...standing,...waiting])
 })
 
 test('a low lift rises and a drive continues forward without restarting an overhead',()=>{
   function sequence(ahead,height,kind){
     const result=[]
-    for(let tick=0;tick*STEP<.21;tick+=2){
+    for(let tick=0;tick*STEP<.66;tick+=2){
       const hit={ahead,height,kind,age:tick*STEP}
       const {name}=sample({id:12,hit,age:overheadAge({hit})})
       if(name!==result.at(-1))result.push(name)
@@ -216,7 +222,7 @@ test('a low lift rises and a drive continues forward without restarting an overh
     return result
   }
   assert.deepEqual(sequence(29,4,'clear'),['skim','liftLow','liftFlat','liftUp','returnUp'])
-  assert.deepEqual(sequence(31,42,'drive'),standing.slice(8))
+  assert.deepEqual(sequence(31,42,'drive'),standing.slice(11))
   assert.deepEqual(sequence(7,38,'block'),['block','returnFlat','readyStep','returnUp'])
   assert.deepEqual(sequence(-23,8,'weak'),['dig','behind','backhand','openChest','readyStep','returnUp'])
 })

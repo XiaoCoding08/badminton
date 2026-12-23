@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机械师 · 跳杀逐帧对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1522;color:#f1f5f8;font:15px system-ui,sans-serif;--mint:#86e7da;--muted:#91aabf}
+main{max-width:min(1100px,calc(137vh - 240px));margin:auto;padding:24px 20px 28px}header,.controls,.group,.readout,.stage{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:22px;margin:0}header{margin-bottom:20px}small{color:var(--muted);font:12px ui-monospace,monospace;letter-spacing:.06em}figure{margin:0;position:relative;flex:1;min-width:0;overflow:hidden;border-radius:14px;background:#162c40}
+figcaption{position:absolute;left:4%;top:4%;font-weight:600;font-size:14px}figcaption span{color:var(--mint);margin-right:8px}canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.controls{margin-top:15px;flex-wrap:wrap}button{background:#172a3d;border:1px solid #30465d;color:inherit;padding:8px 13px;cursor:pointer;font:inherit;font-size:14px;border-radius:9px}
+button:hover{border-color:var(--mint)}button[aria-pressed=true]{background:#164348;color:var(--mint);border-color:#3f8586}
+#play{background:var(--mint);color:#0d2932;font-weight:700;min-width:75px}#bar{width:100%;accent-color:var(--mint);margin:10px 0;cursor:pointer}.readout{margin-top:18px;font-size:14px}
+#count{color:#ffbf77;font:600 16px ui-monospace,monospace}#stage{margin-left:10px}#points{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#points button{font-size:13px;padding:8px 1px}#points b{color:#ffbd73;font:12px ui-monospace,monospace;margin-right:6px}footer{font-size:12px;color:var(--muted);text-align:center;margin-top:16px;line-height:1.8}
+@media(max-width:760px),(max-height:630px){main{max-width:100%;padding:14px 10px}h1{font-size:17px}small{font-size:11px}figcaption{font-size:11px}button{padding:6px 9px;font-size:13px}#points{grid-template-columns:repeat(3,1fr)}#play{min-width:60px}}
+</style>
+<main>
+<header><h1>天才机械师　跳杀对照</h1><small>36 FRAMES　1.40 s</small></header>
+<section class="stage">
+<figure><figcaption><span>A</span>标准图骨骼版</figcaption><canvas id="rig" width="384" height="384"></canvas></figure>
+<figure><figcaption><span>B</span>视频快收版</figcaption><canvas id="ref" width="384" height="384"></canvas></figure>
+</section>
+<section class="controls">
+<div class="group"><button id="prev" aria-label="上一帧">←</button><button id="play">暂停</button><button id="next" aria-label="下一帧">→</button></div>
+<div class="group"><button id="bones" aria-pressed="false">显示关节</button><button data-rate=".25">¼×</button><button data-rate=".5" aria-pressed="true">½×</button><button data-rate="1">1×</button></div>
+</section>
+<div class="readout"><div><span id="count"></span><span id="stage"></span></div><small id="time"></small></div>
+<input type="range" id="bar" min="1" max="36" value="1" aria-label="逐帧查看">
+<div id="points"></div>
+<footer>空格播放或暂停　·　方向键逐帧查看　·　青色为右侧，金色为左侧<br>两版共用同一条时间轴。第 15 到 22 帧仅标记可见的右机械臂关节。</footer>
+</main>
+<script>
+const data=/*META*/, $=id=>document.getElementById(id)
+const sheets=[new Image(),new Image()]
+sheets[0].src='data:image/png;base64,RIGIMAGE'
+sheets[1].src='data:image/png;base64,VIDEOIMAGE'
+let frame=0,playing=true,speed=.5,clock=0,debug=false,last=0
+const pad=i=>String(i).padStart(2,'0')
+function chain(c,points,col){
+ c.save();c.scale(384/1440,384/1440);c.lineJoin='round'
+ for(const [color,w] of [['#071220',12],[col,6]]){
+  c.beginPath();points.forEach(p=>c.lineTo(...p));c.lineWidth=w;c.strokeStyle=color;c.stroke()
+ }
+ for(const p of points){c.beginPath();c.arc(...p,11,0,2*Math.PI);c.fillStyle=col;c.fill();c.lineWidth=4;c.strokeStyle='#071220';c.stroke()}
+ c.restore()
+}
+function draw(){
+ const f=data[frame],m=f.rig
+ for(let i=0;i<2;i++){
+  const c=$(i?'ref':'rig').getContext('2d')
+  c.clearRect(0,0,384,384);c.fillStyle='#1c384c';c.fillRect(0,356,384,28);c.fillStyle='#43677b';c.fillRect(0,356,384,1)
+  if(sheets[i].naturalWidth)c.drawImage(sheets[i],384*(frame%6),384*Math.floor(frame/6),384,384,0,0,384,384)
+  if(debug&&!i){
+   const r='#70ffee',l='#ffc464'
+   chain(c,[m.hip,m.farHip,[(m.hip[0]+m.farHip[0])/2,m.hip[1]],m.neckPivot],'#fff')
+   chain(c,[m.leftArm[0],m.rightArm[0]],'#fff')
+   chain(c,m.leftArm,l);chain(c,[m.farHip,m.farKnee,m.ankles[1]],l)
+   chain(c,m.rightArm,r);chain(c,[m.hip,m.nearKnee,m.ankles[0]],r)
+  }
+ }
+ $('bar').value=frame+1;$('count').textContent=pad(frame+1)+' / 36'
+ $('stage').textContent=frame===11?'高点击球':f.phase
+ $('time').textContent=(f.start/60).toFixed(3)+' s'
+}
+function paused(flag){playing=!flag;$('play').textContent=playing?'暂停':'播放'}
+function show(n){paused(true);frame=(n+36)%36;clock=data[frame].start;draw()}
+$('bar').oninput=e=>show(+e.target.value-1)
+$('play').onclick=()=>paused(playing)
+$('prev').onclick=()=>show(frame-1)
+$('next').onclick=()=>show(frame+1)
+$('bones').onclick=()=>{$('bones').setAttribute('aria-pressed',debug=!debug);draw()}
+for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{
+ speed=Number(b.dataset.rate)
+ document.querySelectorAll('[data-rate]').forEach(v=>v.setAttribute('aria-pressed',v===b))
+}
+for(const [n,label] of [[1,'蹬地'],[8,'架臂'],[12,'击球'],[15,'内收'],[19,'落地'],[36,'复位']]){
+ const b=document.createElement('button');b.innerHTML='<b>'+pad(n)+'</b>'+label;b.onclick=()=>show(n-1);$('points').append(b)
+}
+document.onkeydown=e=>{
+ if(e.code==='Space'){e.preventDefault();paused(playing)}
+ if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();show(frame+(e.code==='ArrowRight'?1:-1))}
+}
+function loop(t){
+ if(playing){
+  clock=(clock+Math.min(t-last,60)*.06*speed)%84
+  const next=data.findIndex(f=>clock<f.start+f.ticks)
+  if(next!==frame){frame=next;draw()}
+ }
+ last=t;requestAnimationFrame(loop)
+}
+Promise.all(sheets.map(im=>im.decode())).then(()=>{draw();last=performance.now();requestAnimationFrame(loop)})
+</script></html>

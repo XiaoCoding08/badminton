@@ -1,5 +1,5 @@
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
-import {STEP,REAL_STEP,FLOOR,NET,TAPE} from './constants.ts'
+import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY} from './constants.ts'
 import {tickStorm,type Zone} from '../characters/storm/skill.ts'
 import {applyKnockback} from '../characters/engineer/skill.ts'
 
@@ -121,7 +121,10 @@ export class Match {
       const distance=NET+p.facing*depth-b.x
       const pace = smash && contact!=='low' ? SMASH_SPEED : 1
       const speed=SHUTTLE_SPEED*pace*boost*(1+rallyBoost(this.rally+1)/100)
-      return {distance,time:(seconds+Math.abs(distance)*perPixel)/speed,drag:drag*speed,lift}
+      const time=(seconds+Math.abs(distance)*perPixel)/speed
+      // Smashes specify the total drag over the flight. Other strokes
+      // retain their per-second coefficient at the base game speed.
+      return {distance,time,drag:smash?drag/time:drag*speed,lift}
     }
     // Solve the arc from a fixed peak so even a low contact climbs high.
     // The shuttle and its feathers must stay below the scoreboard (y=38).
@@ -133,8 +136,8 @@ export class Match {
     const {distance,time,drag,lift} =
       serve   ? flight(134,1.35,0,1.12,returnLift) :
       weak    ? flight(96,1.20,0,1.12,returnLift) :
-      perfect ? flight(142,.51,.00051,.72,34) :
-      smash   ? flight(159,.59,.00067,.60,60) :
+      perfect ? flight(142,.51,.00051,SMASH_DECAY.perfect,34) :
+      smash   ? flight(159,.59,.00067,SMASH_DECAY.normal,60) :
       block   ? flight(38,.91,.0007,1.95,130) :
       placed && slice ? flight(26,.88,.0008,3.05,54) :
       placed && drop ? flight(26,.91,.0008,2.35,122) :

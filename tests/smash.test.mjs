@@ -36,10 +36,30 @@ test('the same jump and racket posture allow a deep smash or a short slice on ei
     assert.deepEqual([p.height,p.angle,p.swing],[q.height,q.angle,q.swing])
     assert.equal(hard.ball.x,soft.ball.x)
     assert.equal(hard.ball.y,soft.ball.y)
-    assert.ok(Math.abs(soft.ball.vx/hard.ball.vx-1)<.15)
+    assert.ok(Math.abs(hard.ball.vx)>1.4*Math.abs(soft.ball.vx))
     assert.ok(land(hard)<land(soft))
     assert.ok(Math.abs((hard.ball.x-NET)*p.facing-159)<1)
     assert.ok(Math.abs((soft.ball.x-NET)*q.facing-26)<1)
+  }
+})
+
+test('smashes shed speed early and slow down more gently towards the original landing lane',()=>{
+  for(const side of [0,1])for(const jumpAt of [75,84]){
+    const m=attack('clear',side,jumpAt),b=m.ball
+    const speed=()=>Math.hypot(b.vx,b.vy)
+    const start=speed(),dir=m.players[side].facing
+    let crossing,firstQuarter,thirdQuarter
+    for(let i=1;i<=100&&m.phase==='play';i++){
+      m.step([empty(),empty()])
+      if((b.x-NET)*dir>=0)crossing??=speed()
+      if(i===Math.round(b.duration*30))firstQuarter=speed()
+      if(i===Math.round(b.duration*90))thirdQuarter=speed()
+    }
+    assert.equal(m.reason,'落地')
+    assert.ok(crossing<.76*start)
+    assert.ok(start-firstQuarter>2*(thirdQuarter-speed()))
+    assert.ok(speed()<.47*start)
+    assert.ok(Math.abs((b.x-NET)*dir-(jumpAt===75?142:159))<.1)
   }
 })
 

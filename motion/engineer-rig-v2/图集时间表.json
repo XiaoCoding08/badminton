@@ -1,0 +1,260 @@
+{
+  "rate": 60,
+  "cell": 384,
+  "cols": 6,
+  "ground": 356,
+  "poses": [
+    {
+      "cell": 1,
+      "tick": 0,
+      "duration": 2,
+      "sourceKey": 1,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 2,
+      "tick": 2,
+      "duration": 2,
+      "sourceKey": 1,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 3,
+      "tick": 4,
+      "duration": 2,
+      "sourceKey": 2,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 4,
+      "tick": 6,
+      "duration": 2,
+      "sourceKey": 3,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 5,
+      "tick": 8,
+      "duration": 1,
+      "sourceKey": 3,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 6,
+      "tick": 9,
+      "duration": 1,
+      "sourceKey": 4,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 7,
+      "tick": 10,
+      "duration": 1,
+      "sourceKey": 4,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 8,
+      "tick": 11,
+      "duration": 1,
+      "sourceKey": 5,
+      "phase": "蹬地"
+    },
+    {
+      "cell": 9,
+      "tick": 12,
+      "duration": 1,
+      "sourceKey": 6,
+      "phase": "架臂"
+    },
+    {
+      "cell": 10,
+      "tick": 13,
+      "duration": 1,
+      "sourceKey": 6,
+      "phase": "架臂"
+    },
+    {
+      "cell": 11,
+      "tick": 14,
+      "duration": 1,
+      "sourceKey": 6,
+      "phase": "架臂"
+    },
+    {
+      "cell": 12,
+      "tick": 15,
+      "duration": 2,
+      "sourceKey": 7,
+      "phase": "架臂"
+    },
+    {
+      "cell": 13,
+      "tick": 17,
+      "duration": 2,
+      "sourceKey": 7,
+      "phase": "架臂"
+    },
+    {
+      "cell": 14,
+      "tick": 19,
+      "duration": 2,
+      "sourceKey": 8,
+      "phase": "架臂"
+    },
+    {
+      "cell": 15,
+      "tick": 21,
+      "duration": 2,
+      "sourceKey": 8,
+      "phase": "架臂"
+    },
+    {
+      "cell": 16,
+      "tick": 23,
+      "duration": 1,
+      "sourceKey": 9,
+      "phase": "架臂"
+    },
+    {
+      "cell": 17,
+      "tick": 24,
+      "duration": 1,
+      "sourceKey": 9,
+      "phase": "架臂"
+    },
+    {
+      "cell": 18,
+      "tick": 25,
+      "duration": 1,
+      "sourceKey": 10,
+      "phase": "架臂"
+    },
+    {
+      "cell": 19,
+      "tick": 26,
+      "duration": 1,
+      "sourceKey": 10,
+      "phase": "架臂"
+    },
+    {
+      "cell": 20,
+      "tick": 27,
+      "duration": 1,
+      "sourceKey": 10,
+      "phase": "架臂"
+    },
+    {
+      "cell": 21,
+      "tick": 28,
+      "duration": 1,
+      "sourceKey": 11,
+      "phase": "挥掌"
+    },
+    {
+      "cell": 22,
+      "tick": 29,
+      "duration": 1,
+      "sourceKey": 12,
+      "phase": "高点击球"
+    },
+    {
+      "cell": 23,
+      "tick": 30,
+      "duration": 1,
+      "sourceKey": 13,
+      "phase": "挥掌"
+    },
+    {
+      "cell": 24,
+      "tick": 31,
+      "duration": 1,
+      "sourceKey": 14,
+      "phase": "挥掌"
+    },
+    {
+      "cell": 25,
+      "tick": 32,
+      "duration": 1,
+      "sourceKey": 15,
+      "phase": "随挥"
+    },
+    {
+      "cell": 26,
+      "tick": 33,
+      "duration": 1,
+      "sourceKey": 16,
+      "phase": "随挥"
+    },
+    {
+      "cell": 27,
+      "tick": 34,
+      "duration": 1,
+      "sourceKey": 16,
+      "phase": "随挥"
+    },
+    {
+      "cell": 28,
+      "tick": 35,
+      "duration": 1,
+      "sourceKey": 17,
+      "phase": "随挥"
+    },
+    {
+      "cell": 29,
+      "tick": 36,
+      "duration": 1,
+      "sourceKey": 17,
+      "phase": "随挥"
+    },
+    {
+      "cell": 30,
+      "tick": 37,
+      "duration": 1,
+      "sourceKey": 18,
+      "phase": "随挥"
+    },
+    {
+      "cell": 31,
+      "tick": 38,
+      "duration": 1,
+      "sourceKey": 18,
+      "phase": "随挥"
+    },
+    {
+      "cell": 32,
+      "tick": 39,
+      "duration": 2,
+      "sourceKey": 19,
+      "phase": "缓冲"
+    },
+    {
+      "cell": 33,
+      "tick": 41,
+      "duration": 3,
+      "sourceKey": 20,
+      "phase": "缓冲"
+    },
+    {
+      "cell": 34,
+      "tick": 44,
+      "duration": 3,
+      "sourceKey": 21,
+      "phase": "缓冲"
+    },
+    {
+      "cell": 35,
+      "tick": 47,
+      "duration": 5,
+      "sourceKey": 22,
+      "phase": "缓冲"
+    },
+    {
+      "cell": 36,
+      "tick": 52,
+      "duration": 1,
+      "sourceKey": 36,
+      "phase": "复位"
+    }
+  ]
+}

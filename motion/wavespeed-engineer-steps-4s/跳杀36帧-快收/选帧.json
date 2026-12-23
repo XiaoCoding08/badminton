@@ -1,0 +1,487 @@
+{
+  "source": "../engineer-steps-4s-01.mp4",
+  "sourceFps": 24,
+  "sourceIndexBase": 0,
+  "previewRate": 60,
+  "totalTicks": 84,
+  "atlas": {
+    "file": "透明图集.png",
+    "cols": 6,
+    "rows": 6,
+    "cell": 384
+  },
+  "frames": [
+    {
+      "index": 1,
+      "phase": "蹬地",
+      "source": 0,
+      "start": 0,
+      "ticks": 3
+    },
+    {
+      "index": 2,
+      "phase": "蹬地",
+      "source": 3,
+      "start": 3,
+      "ticks": 3
+    },
+    {
+      "index": 3,
+      "phase": "蹬地",
+      "source": 12,
+      "start": 6,
+      "ticks": 3
+    },
+    {
+      "index": 4,
+      "phase": "蹬地",
+      "source": 15,
+      "start": 9,
+      "ticks": 2
+    },
+    {
+      "index": 5,
+      "phase": "蹬地",
+      "source": 16,
+      "start": 11,
+      "ticks": 1
+    },
+    {
+      "index": 6,
+      "phase": "架臂",
+      "source": 17,
+      "start": 12,
+      "ticks": 3
+    },
+    {
+      "index": 7,
+      "phase": "架臂",
+      "source": 22,
+      "start": 15,
+      "ticks": 3
+    },
+    {
+      "index": 8,
+      "phase": "架臂",
+      "source": 34,
+      "start": 18,
+      "ticks": 4
+    },
+    {
+      "index": 9,
+      "phase": "架臂",
+      "source": 42,
+      "start": 22,
+      "ticks": 3
+    },
+    {
+      "index": 10,
+      "phase": "架臂",
+      "source": 45,
+      "start": 25,
+      "ticks": 3
+    },
+    {
+      "index": 11,
+      "phase": "挥掌",
+      "source": 48,
+      "start": 28,
+      "ticks": 1
+    },
+    {
+      "index": 12,
+      "phase": "挥掌",
+      "source": 50,
+      "start": 29,
+      "ticks": 1,
+      "arm": [
+        412,
+        331,
+        -23,
+        -45,
+        1,
+        -6,
+        0,
+        1
+      ],
+      "forearmOccluded": false
+    },
+    {
+      "index": 13,
+      "phase": "挥掌",
+      "source": 51,
+      "start": 30,
+      "ticks": 1,
+      "arm": [
+        412,
+        331,
+        10,
+        3,
+        1,
+        1,
+        0,
+        0
+      ],
+      "forearmOccluded": false
+    },
+    {
+      "index": 14,
+      "phase": "挥掌",
+      "source": 52,
+      "start": 31,
+      "ticks": 1,
+      "arm": [
+        412,
+        331,
+        42.56775106313231,
+        59.81411533512533,
+        0.6799932170197954,
+        0,
+        0,
+        -1,
+        0.9502204664059956
+      ],
+      "forearmOccluded": false,
+      "arm3D": [
+        40,
+        24,
+        36,
+        65
+      ]
+    },
+    {
+      "index": 15,
+      "phase": "随挥",
+      "source": 53,
+      "start": 32,
+      "ticks": 1,
+      "arm": [
+        411,
+        331,
+        58.93154496802611,
+        123.423483863943,
+        0.187431476408503,
+        0,
+        0,
+        0,
+        0.8676010315278989
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        48,
+        48,
+        9,
+        96
+      ]
+    },
+    {
+      "index": 16,
+      "phase": "随挥",
+      "source": 54,
+      "start": 33,
+      "ticks": 2,
+      "arm": [
+        409,
+        341,
+        68.55604261748883,
+        134.7856651603385,
+        0.17170814702464138,
+        0,
+        0,
+        -2,
+        0.7728391184026929
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        46,
+        66,
+        7,
+        97
+      ]
+    },
+    {
+      "index": 17,
+      "phase": "随挥",
+      "source": 55,
+      "start": 35,
+      "ticks": 2,
+      "arm": [
+        401,
+        354,
+        74.48803505258552,
+        142.9397114659534,
+        0.1734465924776989,
+        0,
+        0,
+        4,
+        0.7077794932269869
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        43,
+        75,
+        6,
+        98
+      ]
+    },
+    {
+      "index": 18,
+      "phase": "随挥",
+      "source": 56,
+      "start": 37,
+      "ticks": 2,
+      "arm": [
+        401,
+        354,
+        77.61987469205276,
+        150.7831469384769,
+        0.17855524347690666,
+        0,
+        -10,
+        36,
+        0.6716777486773291
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        41,
+        79,
+        5,
+        99
+      ]
+    },
+    {
+      "index": 19,
+      "phase": "缓冲",
+      "source": 57,
+      "start": 39,
+      "ticks": 2,
+      "arm": [
+        382,
+        434,
+        79.43950660002676,
+        153.2597946442729,
+        0.19370276701918857,
+        0,
+        0,
+        0,
+        0.6538627675447277
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        40,
+        81,
+        5,
+        100
+      ]
+    },
+    {
+      "index": 20,
+      "phase": "缓冲",
+      "source": 58,
+      "start": 41,
+      "ticks": 3,
+      "arm": [
+        378,
+        446,
+        80.90411769561042,
+        153.2597946442729,
+        0.19370276701918857,
+        0,
+        0,
+        0,
+        0.6644139206932205
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        41,
+        82,
+        5,
+        100
+      ]
+    },
+    {
+      "index": 21,
+      "phase": "缓冲",
+      "source": 61,
+      "start": 44,
+      "ticks": 3,
+      "arm": [
+        372,
+        450,
+        78.43590184009604,
+        142.9397114659534,
+        0.1734465924776989,
+        0,
+        0,
+        0,
+        0.6961290461333342
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        43,
+        79,
+        6,
+        98
+      ]
+    },
+    {
+      "index": 22,
+      "phase": "缓冲",
+      "source": 65,
+      "start": 47,
+      "ticks": 5,
+      "arm": [
+        369,
+        442,
+        73.38414733346657,
+        110.42481137165339,
+        0.14850976811636843,
+        0,
+        0,
+        0,
+        0.7506858178117877
+      ],
+      "forearmOccluded": true,
+      "arm3D": [
+        46,
+        72,
+        8,
+        93
+      ]
+    },
+    {
+      "index": 23,
+      "phase": "上步",
+      "source": 74,
+      "start": 52,
+      "ticks": 2,
+      "arm": [
+        366,
+        427,
+        66.20060232368553,
+        51.322413260724964,
+        0.4170342104941395,
+        0,
+        0,
+        0,
+        0.84937335002362
+      ],
+      "forearmOccluded": false,
+      "arm3D": [
+        51,
+        57,
+        19,
+        74
+      ]
+    },
+    {
+      "index": 24,
+      "phase": "上步",
+      "source": 75,
+      "start": 54,
+      "ticks": 2,
+      "arm": [
+        365,
+        422,
+        64.07531441455801,
+        41.37378633824514,
+        0.7334835776493921,
+        0,
+        0,
+        0,
+        0.9530757926162318
+      ],
+      "forearmOccluded": false,
+      "arm3D": [
+        59,
+        36,
+        29,
+        51
+      ]
+    },
+    {
+      "index": 25,
+      "phase": "上步",
+      "source": 77,
+      "start": 56,
+      "ticks": 2
+    },
+    {
+      "index": 26,
+      "phase": "上步",
+      "source": 78,
+      "start": 58,
+      "ticks": 2
+    },
+    {
+      "index": 27,
+      "phase": "上步",
+      "source": 80,
+      "start": 60,
+      "ticks": 2
+    },
+    {
+      "index": 28,
+      "phase": "上步",
+      "source": 81,
+      "start": 62,
+      "ticks": 2
+    },
+    {
+      "index": 29,
+      "phase": "上步",
+      "source": 82,
+      "start": 64,
+      "ticks": 3
+    },
+    {
+      "index": 30,
+      "phase": "后撤",
+      "source": 84,
+      "start": 67,
+      "ticks": 2
+    },
+    {
+      "index": 31,
+      "phase": "后撤",
+      "source": 85,
+      "start": 69,
+      "ticks": 2
+    },
+    {
+      "index": 32,
+      "phase": "后撤",
+      "source": 86,
+      "start": 71,
+      "ticks": 2
+    },
+    {
+      "index": 33,
+      "phase": "后撤",
+      "source": 88,
+      "start": 73,
+      "ticks": 2
+    },
+    {
+      "index": 34,
+      "phase": "后撤",
+      "source": 89,
+      "start": 75,
+      "ticks": 2
+    },
+    {
+      "index": 35,
+      "phase": "后撤",
+      "source": 90,
+      "start": 77,
+      "ticks": 2
+    },
+    {
+      "index": 36,
+      "phase": "后撤",
+      "source": 94,
+      "start": 79,
+      "ticks": 5
+    }
+  ]
+}

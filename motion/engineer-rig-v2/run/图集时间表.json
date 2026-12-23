@@ -1,0 +1,124 @@
+{
+  "cell": 336,
+  "columns": 6,
+  "anchor": [
+    168,
+    282
+  ],
+  "fps": 29.997,
+  "step": 6,
+  "cells": [
+    {
+      "frame": 1,
+      "name": "stretch",
+      "label": "右脚前伸",
+      "distance": 0,
+      "support": null
+    },
+    {
+      "frame": 2,
+      "name": "heelR",
+      "label": "右脚准备着地",
+      "distance": 6,
+      "support": null
+    },
+    {
+      "frame": 3,
+      "name": "plant",
+      "label": "右脚着地",
+      "distance": 12,
+      "support": "右"
+    },
+    {
+      "frame": 4,
+      "name": "compressR",
+      "label": "右脚承重",
+      "distance": 18,
+      "support": "右"
+    },
+    {
+      "frame": 5,
+      "name": "lift",
+      "label": "右脚支撑",
+      "distance": 24,
+      "support": "右"
+    },
+    {
+      "frame": 6,
+      "name": "pushR",
+      "label": "右脚蹬伸",
+      "distance": 30,
+      "support": "右"
+    },
+    {
+      "frame": 7,
+      "name": "leap",
+      "label": "右脚推地",
+      "distance": 36,
+      "support": "右"
+    },
+    {
+      "frame": 8,
+      "name": "floatR",
+      "label": "右脚离地",
+      "distance": 42,
+      "support": null
+    },
+    {
+      "frame": 9,
+      "name": "split",
+      "label": "左脚前伸",
+      "distance": 48,
+      "support": null
+    },
+    {
+      "frame": 10,
+      "name": "heelL",
+      "label": "左脚准备着地",
+      "distance": 54,
+      "support": null
+    },
+    {
+      "frame": 11,
+      "name": "step",
+      "label": "左脚着地",
+      "distance": 60,
+      "support": "左"
+    },
+    {
+      "frame": 12,
+      "name": "compressL",
+      "label": "左脚承重",
+      "distance": 66,
+      "support": "左"
+    },
+    {
+      "frame": 13,
+      "name": "pass",
+      "label": "左脚支撑",
+      "distance": 72,
+      "support": "左"
+    },
+    {
+      "frame": 14,
+      "name": "pushL",
+      "label": "左脚蹬伸",
+      "distance": 78,
+      "support": "左"
+    },
+    {
+      "frame": 15,
+      "name": "spring",
+      "label": "左脚推地",
+      "distance": 84,
+      "support": "左"
+    },
+    {
+      "frame": 16,
+      "name": "floatL",
+      "label": "左脚离地",
+      "distance": 90,
+      "support": null
+    }
+  ]
+}

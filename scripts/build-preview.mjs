@@ -13,7 +13,7 @@ const inline=path=>'data:image/'+path.split('.').pop()+';base64,'+readFileSync(d
 
 for(const [hero,{name}] of Object.entries(heroes)){
   const folder='../characters/'+hero+'/assets/sprites/'
-  const images=readdirSync(dir+folder).filter(file=>/\.(webp|png)$/.test(file)).map(file=>{
+  const images=readdirSync(dir+folder).filter(file=>/\.png$/.test(file)).map(file=>{
     const key=file.slice(hero.length+1,file.lastIndexOf('.'))
     return '<img data-sheet="'+key+'" src="'+inline(folder+file)+'">'
   })

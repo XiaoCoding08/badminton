@@ -78,6 +78,10 @@ Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，
 | [scripts/](scripts/) | 离线打包、动作预览、联机版构建和 Ubuntu 安装脚本 |
 | [tests/](tests/) | Node.js 回归测试 |
 
+## 角色动作图
+
+[打开三名角色的草图和动作图索引](characters/README.md)。修改草图或动作顺序后运行 `npm run sprites`。日常启动与部署直接读取已导出的动作图。
+
 ## 两个人怎样分工改角色
 
 可以各自负责 [雷霆帝君](characters/storm/)、[幻牌魔术师](characters/magician/) 或 [天才机械师](characters/engineer/) 中的一个。调整已有角色时，优先在该角色的目录内修改。
@@ -86,11 +90,12 @@ Ubuntu 安装包 `dist/shuttle.run` 会将服务安装到 `/opt/shuttle-duel`，
 | --- | --- |
 | `config.ts` | 名称、技能说明、选人裁切与奥义特写参数 |
 | `skill.ts` | 技能规则、持续时间与数值。可回滚的状态保存在比赛对象里 |
-| `animation.ts`、`renderer.ts` | 动作时序、帧选取、绘制和贴图预处理 |
+| `animation.ts`、`renderer.ts` | 动作顺序、触球分支和成品帧播放 |
+| `drafts.ts`、`assets/drafts/` | 选帧、对齐和草图源文件，仅在导出时使用 |
 | `effects.ts` | 奥义演出和角色特效 |
 | `assets/`、`assets/sprites/` | 立绘和动作图集。图集文件以角色 ID 加连字符开头，游戏和预览共用 |
 | `index.ts` | 组合角色配置和技能，供纯逻辑层引用 |
 
 新增角色时，在 [registry.ts](characters/registry.ts) 登记角色和选人顺序，在 [presentation.ts](characters/presentation.ts) 接入浏览器渲染，再在 [index.html](index.html) 添加 ID 为「角色 ID + Art」的立绘。新动作类型还需检查 [预览工具](scripts/preview.ts) 和 [步法](client/footwork.ts)。新增比赛状态时，同步修改 [比赛逻辑](core/match.ts)、[联机校验与回滚](network/online.ts) 和相关测试。
 
-从旧目录结构更新后，先执行 `npm ci --prefix server`。构建命令不变，联机版默认输出目录改为 `server/out/`。仓库仅收录运行和构建所需的图像与音频。第三方依赖按各自的许可证使用。
+从旧目录结构更新后，先执行 `npm ci --prefix server`。构建命令不变，联机版默认输出目录改为 `server/out/`。仓库保留可重建动作图的源素材，客户端只加载成品动作图。第三方依赖按各自的许可证使用。
