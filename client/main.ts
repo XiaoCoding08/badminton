@@ -1,4 +1,4 @@
-import {cover,Downloads} from './artwork'
+import {cover,Downloads,preload} from './artwork'
 import {Room} from './room'
 import {playStrike,playThunder} from './racketAudio'
 import Phaser from 'phaser'
@@ -187,12 +187,13 @@ const selection=new Selection(([one,two],full)=>{
     startLocal()
     syncMode()
   })
-},choice=>room.preview(choice),choice=>room.lock(choice),hero=>matchAssets().fighters([hero]),
+},choice=>room.preview(choice),choice=>room.lock(choice),lineup=>preload.plan(lineup),
   ()=>switchMode(mode==='online'?previous:'home'),()=>{
     unlock()
     beep(850,.1)
   })
-function showMenu(){
+function showMenu(picking=false){
+  if(!picking)preload.plan([])
   court.online=null
   court.setMenu(true)
   main.classList.add('home')
@@ -200,13 +201,14 @@ function showMenu(){
 }
 function beginSelection(side:0|1=0){
   modal('')
-  showMenu()
+  showMenu(true)
   main.classList.add('picking')
   setPracticeUI(mode==='practice')
   selection.show(mode,side)
   document.title='羽球对决 · 选择角色'
 }
 function hideSelection(){
+  if(downloads)preload.stop()
   downloads?.cancel()
   downloads=undefined
   selection.hide()
@@ -527,6 +529,9 @@ async function boot(){
   })
   await Promise.all([cover(status),sceneReady])
   status.hidden=true
-  new Downloads().portraits(()=>selection.preparePortraits())
+  new Downloads().portraits(()=>{
+    selection.preparePortraits()
+    preload.start()
+  })
 }
 void boot()

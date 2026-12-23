@@ -15,9 +15,13 @@ async function test(){
  try{
   browser=await chromium.launch({channel:'chrome',headless:true})
   const errors=[]
-  async function open(url=origin){
+  async function open(url=origin,{saveData=true,setup}={}){
    const page=await browser.newPage()
    page.setDefaultTimeout(12000)
+   await page.addInitScript(saveData=>{
+     Object.defineProperty(navigator,'connection',{value:{effectiveType:'4g',saveData}})
+   },saveData)
+   if(setup)await setup(page)
    page.on('pageerror',e=>errors.push(e.message))
    const files=[]
    page.on('request',r=>files.push(new URL(r.url()).pathname.split('/').pop()))
@@ -25,10 +29,46 @@ async function test(){
    await page.waitForSelector('#playSolo:visible')
    const actions=hero=>files.filter(n=>n.startsWith(hero+'-')&&!/palace|theatre|workshop/.test(n))
    assert.equal(files.some(n=>n.endsWith('.ogg')),false)
-   for(const id of ['storm','magician','engineer'])assert.equal(actions(id).length,0)
+   if(saveData)for(const id of ['storm','magician','engineer'])assert.equal(actions(id).length,0)
    return {page,actions,files}
   }
   const playing='main:not(.home) #court canvas'
+  const warm=await open(origin,{saveData:false})
+  await warm.page.waitForFunction(()=>performance.getEntriesByType('resource').filter(
+    r=>/\/(storm|magician|engineer)-/.test(r.name)&&!/theatre|palace|workshop/.test(r.name)).length>=31)
+  assert.equal(await warm.page.isVisible('#assetStatus'),false)
+  await warm.page.click('#playSolo')
+  await warm.page.click('#portraits button:nth-child(2)')
+  await warm.page.click('#fight')
+  await warm.page.waitForSelector(playing)
+  for(const [hero,count] of [['storm',14],['magician',10],['engineer',7]])
+    assert.equal(warm.actions(hero).length,count)
+  await warm.page.close()
+  console.log('Idle menu prefetch and cached selection passed')
+
+  let unblock
+  const stalled=new Promise(resolve=>{unblock=resolve})
+  let started
+  const requested=new Promise(resolve=>{started=resolve})
+  const early=await open(origin,{saveData:false,setup:p=>p.route('**/engineer-smash-*',async route=>{
+    started()
+    await stalled
+    await route.continue().catch(()=>{})
+  })})
+  await early.page.click('#playPractice')
+  await early.page.click('#portraits button:nth-child(3)')
+  await Promise.race([requested,early.page.waitForTimeout(5000)])
+  assert.equal(early.actions('engineer').length,7)
+  assert.equal(await early.page.isVisible('#assetStatus'),false)
+  await early.page.click('#fight')
+  await early.page.waitForSelector('#assetStatus:visible')
+  assert.ok(await early.page.isVisible('#selection'))
+  unblock()
+  await early.page.waitForSelector(playing)
+  assert.equal(early.actions('engineer').length,7)
+  await early.page.close()
+  console.log('In-flight preselection request reused at lock')
+
   const {page,actions,files}=await open()
   await page.click('#music')
   await page.click('#playPractice')
@@ -58,9 +98,7 @@ async function test(){
   await solo.page.close()
   console.log('Solo and delayed music passed')
 
-  const host=await open(),guest=await open()
-  const h=host.page,g=guest.page
-  async function pair(){
+  async function pair(h,g){
    await h.click('#proceed')
    await h.waitForFunction(()=>document.querySelector('#code').value.length===6)
    await g.click('#join')
@@ -68,8 +106,39 @@ async function test(){
    await g.click('#proceed')
    for(const p of [h,g])await p.waitForSelector('#fight:enabled')
   }
+  // Both players can finish loading before either has locked. A slow unused
+  // hero must not block start, and preloading must never send assetsReady.
+  let resume
+  const unused=new Promise(resolve=>{resume=resolve})
+  const prepared=await open(origin,{saveData:false,setup:p=>p.route('**/storm-smash-*',async route=>{
+    await unused
+    await route.continue().catch(()=>{})
+  })})
+  const peer=await open(origin,{saveData:false})
+  for(const p of [prepared.page,peer.page])await p.click('#playOnline')
+  await pair(prepared.page,peer.page)
+  for(const p of [prepared.page,peer.page]){
+    await p.click('#portraits button:nth-child(3)')
+    await p.waitForFunction(()=>performance.getEntriesByType('resource').filter(
+      r=>r.name.includes('/engineer-')&&!r.name.includes('workshop')).length===7)
+  }
+  await prepared.page.click('#fight')
+  assert.ok(await prepared.page.isVisible('#selection'))
+  await peer.page.click('#fight')
+  for(const player of [prepared,peer]){
+    await player.page.waitForSelector(playing)
+    assert.equal(player.actions('engineer').length,7)
+  }
+  resume()
+  await prepared.page.close()
+  await peer.page.close()
+  console.log('Online prefetch, same hero, idle peer and unrelated stalled sheet passed')
+
+  // Force a cold start to cover the on-demand fallback and assetsReady gate.
+  const host=await open(),guest=await open()
+  const h=host.page,g=guest.page
   for(const p of [h,g])await p.click('#playOnline')
-  await pair()
+  await pair(h,g)
   let release
   const gate=new Promise(resolve=>{release=resolve})
   await g.route('**/storm-smash-*',async route=>{await gate;await route.continue().catch(()=>{})})
@@ -83,7 +152,7 @@ async function test(){
   release()
   await g.unrouteAll({behavior:'wait'})
   await g.click('#playOnline')
-  await pair()
+  await pair(h,g)
   let finish
   const lastFile=new Promise(resolve=>{finish=resolve})
   await h.route('**/engineer-smash-*',async route=>{await lastFile;await route.continue()})

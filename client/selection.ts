@@ -25,7 +25,7 @@ export class Selection {
 
   constructor(private done:(picks:[Choice,Choice],full:boolean)=>void,
     private preview:(choice:Choice|null)=>void,private lock:(choice:Choice)=>void,
-    private warm:(hero:Hero)=>void,back:()=>void,private sound:()=>void){
+    private warm:(lineup:Hero[])=>void,back:()=>void,private sound:()=>void){
     el('#pickBack').onclick=back
     sides.forEach(i=>buttons[i].onclick=()=>this.confirm(i))
     for(const choice of choices){
@@ -58,10 +58,7 @@ export class Selection {
       thumb.drawImage(base.canvas,x,55,700,360,0,0,420,216)
     })
     this.portraitsReady=true
-    if(this.visible){
-      if(this.mode==='online'&&this.locked[1]&&this.choices[1])this.warm(this.choices[1].hero)
-      this.render()
-    }
+    if(this.visible)this.render()
   }
   private get active():Side{return this.mode==='duo'&&this.locked[0]?1:0}
   show(mode:Mode,side:Side=0){
@@ -83,7 +80,6 @@ export class Selection {
   hide(){screen.hidden=true}
   remote(choice:Choice|null,locked:boolean){
     if(this.mode!=='online'||this.locked[1])return
-    if(locked&&choice&&this.portraitsReady)this.warm(choice.hero)
     this.choices[1]=choice
     this.locked[1]=locked
     this.render()
@@ -103,12 +99,15 @@ export class Selection {
     this.sound()
     this.locked[i]=true
     this.render()
-    if(this.mode==='online'||this.mode==='duo')this.warm(choice.hero)
     if(this.mode==='online')return this.lock(choice)
     const [left,right]=this.choices
     if(left&&right&&this.locked.every(Boolean))this.done([left,right],this.mode!=='practice'&&full.checked)
   }
   private render(){
+    if(this.portraitsReady&&!this.locked.every(Boolean)){
+      const picks=this.mode==='practice'?this.choices.slice(0,1):this.choices
+      this.warm(picks.flatMap(choice=>choice?[choice.hero]:[]))
+    }
     const duo=this.mode==='duo'
     for(const i of sides){
       if(i&&this.mode==='practice')continue
