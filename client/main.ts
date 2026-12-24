@@ -488,6 +488,10 @@ window.addEventListener('keydown',e=>{
   if(selection.visible)return selection.key(e)
   if(dialog==='room')return
   if(court.atMenu)return menuKey(e)
+  if(court.online&&e.code==='KeyN'){
+    if(!e.repeat)room.diagnostics.toggle()
+    return
+  }
   if(mode==='practice'&&e.code==='Space'){
     e.preventDefault()
     if(!e.repeat&&(!dialog||dialog==='pause'))pause()

@@ -9,7 +9,7 @@ const SNAPSHOT_INTERVAL = 4
 const PREDICTION_LIMIT = Math.round(.125/REAL_STEP)
 const REPLAY_LIMIT = Math.round(.15/REAL_STEP)
 type Command = {type:'input', game:number, round:number, seq:number, tick:number, input:Input}
-type Snapshot = {type:'state', game:number, tick:number, ack:number, state:OnlineState}
+type Snapshot = {type:'state', game:number, tick:number, ack:number, state:OnlineState,rewinds?:number}
 export type Packet = Command | Snapshot
 type Frame = {tick:number, state:OnlineState, local:Input, remote:Input, update?:Input}
 type Send = (packet:Packet, reliable:boolean)=>void
@@ -117,6 +117,8 @@ export class OnlineMatch {
   state:OnlineState
   tick=0
   rtt=0
+  // Cumulative host work, outside replayable state. One rewind may replay many ticks.
+  rewinds?:number
   readonly side:Side
   readonly game:number
   private send: Send
@@ -134,6 +136,7 @@ export class OnlineMatch {
 
   constructor(side:Side,game:number,send:Send,lineup?:Lineup,stormSeed?:number) {
     this.side=side
+    if(side===0)this.rewinds=0
     this.game=game
     this.send=send
     this.state=new OnlineState(game%2 as Side,lineup,stormSeed)
@@ -149,6 +152,8 @@ export class OnlineMatch {
     if(this.side===1 && p.type==='state' && p.tick>this.lastSnapshot &&
        Number.isSafeInteger(p.ack) && validState(p.state)) {
       this.lastSnapshot=p.tick
+      if(p.rewinds!==undefined&&Number.isSafeInteger(p.rewinds)&&p.rewinds>=(this.rewinds??0)&&p.rewinds<=p.tick)
+        this.rewinds=p.rewinds
       // A pre-ack snapshot that has passed an input cannot replay it at its
       // original tick. Re-hitting a later ball can change even the shot type.
       // Wait at most one host rewind window. Never defer a score or a new round.
@@ -182,7 +187,10 @@ export class OnlineMatch {
     }
     this.commands.length=0
     const rewind=from<this.history.length-1
-    if(rewind)this.state=copy(this.history[from].state)
+    if(rewind){
+      this.rewinds=(this.rewinds??0)+1
+      this.state=copy(this.history[from].state)
+    }
     // All directions persist until changed. Jump and shot are single-step edges.
     for(let i=from;i<this.history.length;i++) {
       const f=this.history[i]
@@ -193,7 +201,7 @@ export class OnlineMatch {
     this.tick++
     const critical=rewind || frame.state.freeze?.left===1 || this.state.events.length>0 || frame.state.phase!==this.state.phase
     if(critical || this.tick%SNAPSHOT_INTERVAL===0){
-      this.send({type:'state',game:this.game,tick:this.tick,ack:this.ack,state:copy(this.state)},critical)
+      this.send({type:'state',game:this.game,tick:this.tick,ack:this.ack,state:copy(this.state),rewinds:this.rewinds},critical)
     }
   }
   private predictionTarget(tick:number){

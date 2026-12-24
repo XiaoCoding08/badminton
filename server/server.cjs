@@ -108,6 +108,10 @@ function attach(server, waitMs=180000) {
       if(other.bufferedAmount>128*1024)return ws.close(4005)
       if(other.bufferedAmount>16384 && msg.type==='state' && msg.skip===true)return
       other.send(raw,{binary:false})
+      // Echo only opted-in probes. The peer's original ping/pong still measures
+      // the entire path, and clients cannot forward a forged serverPong.
+      if(msg.type==='ping'&&msg.probe===true&&Number.isSafeInteger(msg.id)&&ws.bufferedAmount<16384)
+        ws.send(JSON.stringify({type:'serverPong',id:msg.id}))
     })
   })
   return wss

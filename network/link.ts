@@ -1,5 +1,6 @@
 import type {Packet} from './online'
 import type {Choice} from '../characters/registry'
+import {payloadSize} from './diagnostics.ts'
 export type Message = Packet | {type:'assetsReady',game:number} | {type:'rematch'|'away'|'back',game:number}
   | {type:'preview',game:number,choice:Choice|null}
   | {type:'pick',game:number,choice:Choice}
@@ -23,6 +24,10 @@ export class Link{
   private timer?:ReturnType<typeof setInterval>
   private timeout?:ReturnType<typeof setTimeout>
   private pings=new Map<number,number>()
+  private localProbe?:{ms:number,at:number}
+  private remoteProbe?:{ms:number,at:number}
+  private sentBytes=0
+  private snapshots=0
   private samples:number[]=[]
   private pingId=0
   private lastSeen=0
@@ -53,21 +58,33 @@ export class Link{
     this.hooks.lost(text)
   }
   send(data:Message,reliable=true){
-    if(this.paired)this.write(reliable?data:{...data,skip:true},!reliable)
+    if(!this.paired)return
+    const sent=this.write(reliable?data:{...data,skip:true},!reliable)
+    if(sent&&data.type==='state')this.snapshots++
   }
   private write(msg:object,skip=false){
     const ws=this.ws
     if(this.closed||ws?.readyState!==WebSocket.OPEN)return
     if(ws.bufferedAmount>128*1024)return this.fail(errors[4005])
     if(skip&&ws.bufferedAmount>8192)return
-    try{ws.send(JSON.stringify(msg))}catch{this.fail('网络连接已中断。')}
+    try{
+      const raw=JSON.stringify(msg)
+      ws.send(raw)
+      this.sentBytes+=payloadSize(raw)
+      return true
+    }catch{this.fail('网络连接已中断。')}
+  }
+  diagnostics(now=performance.now()){
+    const recent=(probe?:{ms:number,at:number})=>probe&&now-probe.at<3000?probe.ms:undefined
+    return {local:recent(this.localProbe),remote:recent(this.remoteProbe),
+      queued:this.ws?.bufferedAmount??0,bytes:this.sentBytes,snapshots:this.snapshots}
   }
   private ping(){
     const now=performance.now()
     if(now-this.lastSeen>15000)return this.fail('超过 15 秒没有收到好友的回应。')
     this.pings.set(++this.pingId,now)
     this.pings.delete(this.pingId-30)
-    this.write({type:'ping',id:this.pingId})
+    this.write({type:'ping',id:this.pingId,probe:true,serverMs:this.diagnostics(now).local})
   }
   private receive(raw:unknown){
     if(this.closed||typeof raw!=='string'||raw.length>8192)return
@@ -91,15 +108,27 @@ export class Link{
       }
       return
     }
+    // A relay echo must never keep an unresponsive peer alive.
+    if(msg.type==='serverPong'){
+      const start=this.pings.get(msg.id)
+      if(start!==undefined)this.localProbe={ms:now-start,at:now}
+      return
+    }
     this.lastSeen=now
-    if(msg.type==='ping'&&Number.isSafeInteger(msg.id))this.write({type:'pong',id:msg.id})
-    else if(msg.type==='pong'){
+    if(msg.type==='ping'&&Number.isSafeInteger(msg.id)){
+      if(Number.isFinite(msg.serverMs)&&msg.serverMs>=0&&msg.serverMs<=15000)
+        this.remoteProbe={ms:msg.serverMs,at:now}
+      this.write({type:'pong',id:msg.id})
+    }else if(msg.type==='pong'){
       const start=this.pings.get(msg.id)
       if(start===undefined)return
       this.pings.delete(msg.id)
       this.samples.push(now-start)
       if(this.samples.length>60)this.samples.shift()
       this.hooks.stats(this.samples)
-    }else this.hooks.message(msg)
+    }else{
+      if(msg.type==='state')this.snapshots++
+      this.hooks.message(msg)
+    }
   }
 }
