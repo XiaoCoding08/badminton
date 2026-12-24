@@ -2,6 +2,7 @@ import {settleDuration} from '../characters/engineer/smash.ts'
 import {FLOOR,type Player,type Match} from '../core/match.ts'
 import {groundEnd} from '../characters/common/ground.ts'
 import {groundLead,liftLead} from '../characters/engineer/ground.ts'
+import {liftLead as magicianLiftLead} from '../characters/magician/animation.ts'
 import {overheadAge,overheadHit} from '../characters/common/overhead.ts'
 import {landingDuration} from '../characters/common/jump.ts'
 import {heavy,type Swing} from './impact.ts'
@@ -50,16 +51,19 @@ function prepare(m:Match,side:Player['side']){
   const ahead=(b.x+b.vx*until-p.x)*p.facing
   if(until>.23||ahead< -5||ahead>51)return
   if(planted){
+    if(b.drop&&!p.buffer)return
     // Let the arm unwind if the player watches the shuttle drop past
     // the overhead window, instead of cutting from full coil to idle.
     if(!p.buffer&&height<56)return -.045-(56-height)*.005
     return -Math.max(p.buffer?.018:.045,until)
   }
-  // A predicted contact can cue the raised elbow but must not pull the
-  // magician's aiming hand down. Only an actual stroke starts the whip.
+  // Approach the loaded elbow at the top of the contact window. Without
+  // an input, unwind as the ball falls rather than committing to the whip.
   if(p.hero==='magician'&&p.height>0){
-    if(p.height<41||until>.055)return
-    return -.12
+    if(p.height<41)return
+    const lead=(height-56)/closing
+    if(lead>.12)return
+    return -Math.max(.041,lead,.041+(58-height)*.005)
   }
   return -Math.max(p.height>0?.016:.032,until)
 }
@@ -71,6 +75,7 @@ export class Footwork {
   private distance=0
   get progress(){return (this.distance%12)/12}
   private airborne=false
+  approach?:'left'|'right'
   private landed=-Infinity
   private stepUntil=-Infinity
   private returned=false
@@ -106,6 +111,8 @@ export class Footwork {
     const landingEnd=p.hero==='engineer'?settleDuration:landingDuration
     const air=p.height>0
     if(this.airborne!==air){
+      this.approach=air&&p.hero==='magician'&&t<this.stepUntil&&delta>=0
+        ?((this.distance+18)%96<48?'right':'left'):undefined
       this.dust={x:p.x,t,small:false}
       this.returned=false
       if(air){
@@ -131,7 +138,7 @@ export class Footwork {
     this.landing=undefined
     // The attack timer can expire well before touchdown. Continue the
     // visual follow-through without extending the input lock or hit cue.
-    const newGroundHit=!air&&p.hero==='engineer'&&hit&&hit.age<t-this.landed
+    const newGroundHit=!air&&(p.hero==='engineer'||p.hero==='magician')&&hit&&hit.age<t-this.landed
     if(p.stun||p.buffer||newGroundHit||(!air&&(t-this.landed>=landingEnd||moving&&!p.recovery))){
       this.airHit=undefined
     }else if(hit&&air){
@@ -200,24 +207,25 @@ export class Footwork {
     if(match&&!this.returned&&!this.jumpWhiff&&!p.recovery&&(!p.swing||p.buffer>0)&&(!air||p.height>=24)){
       // On a fast, low approach a buffered input would otherwise start
       // an overhead whiff, then jump straight to a crouch at contact.
-      if(p.hero==='engineer'&&!air&&match.phase==='play'&&!match.pending&&match.last!==p.side){
+      if((p.hero==='engineer'||p.hero==='magician')&&!air&&match.phase==='play'&&!match.pending&&match.last!==p.side){
         const {ball:b,players}=match,receiver=players[p.side]
+        const mage=p.hero==='magician'
         const ahead=(b.x-receiver.x)*receiver.facing,height=FLOOR-b.y
         if(b.vy>0&&(!moving||p.buffer)){
-          // Load the palm as a short feed descends. Keep the smash guard
+          // Load a lift as a short feed descends. Keep the smash guard
           // separate and let actual contact alone start the follow-through.
-          if(!b.smash&&(b.drop||height<35)){
+          if(!b.smash&&(b.drop||height<35&&(!mage||p.buffer))){
             const fall=Math.max(0,height-18)
             const lead=2*fall/(b.vy+Math.sqrt(b.vy*b.vy+2*b.gravity*fall))
             const travel=b.drag?-Math.expm1(-b.drag*lead)/b.drag:lead
             const dx=ahead+receiver.facing*b.vx*travel
-            if(lead<=liftLead&&dx>=-5&&dx<=49){
+            if(lead<=(mage?magicianLiftLead:liftLead)&&dx>=-5&&dx<=49){
               this.groundFinish=undefined
               this.turnTime=-Math.max(1/60,lead)
               return 15
             }
           }
-          if((b.smash||height<35)&&ahead>=-16&&ahead<49+Math.abs(b.vx)*.1){
+          if(!mage&&(b.smash||height<35)&&ahead>=-16&&ahead<49+Math.abs(b.vx)*.1){
             this.groundFinish=undefined
             return 9
           }
@@ -233,7 +241,7 @@ export class Footwork {
     if(this.freeSwing!==undefined){
       // A whiff starts from the elbow position already shown, even if
       // the contact prediction disappears on the input tick.
-      if(p.hero==='engineer'){
+      if(p.hero==='engineer'||p.hero==='magician'&&air){
         if(newStroke){
           const duration=air?.14:groundLead
           this.swingLead=Math.min(duration,Math.max(0,-(previousLead??-duration)))

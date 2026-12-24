@@ -1,178 +1,122 @@
 import type {Swing} from '../../client/impact.ts'
 import {ease} from '../common/jump.ts'
 import {runFrame,type BodyMotion} from '../common/frames.ts'
-import type {gallery} from './drafts.ts'
 import {plantedFrame} from '../common/ground.ts'
+import {actions,type Frame} from './clips.ts'
 import {tips} from './tips.ts'
+export {actions,type Frame}
 
-export type Frame=keyof typeof gallery
-const steps=[
-  'extendR','heelR','plantR','compressR','passR','pushR','liftR','floatR',
-  'extendL','heelL','plantL','compressL','passL','pushL','liftL','floatL'
-] as const
-const returns=['push','lunge','drive','stretch','scoop','dig','behind','backhand','reach','overhead','guard','block','drop','low'] as const
-const plantedReturns=[...returns,'top','meet','press','highArc','flatArc','downArc','hipArc','skim','liftLow','liftFlat','liftUp'] as const
+const {ground,lift,smash}=actions
+const forehand:Frame[]=ground.slice(7)
+const high:Frame[]=['top','snapForward','meet','press','closeTop','overhead','reach','drive','serve']
+const low:Frame[]=['liftLow','liftSend','drop','scoop','skim','low','lunge','stretch']
+const short:Frame[]=['block','push','drive','stretch','returnFlat','liftGrip','liftLow','liftSend','drop','low']
+const aerial:Frame[]=['strikeHigh','switchKnees','driveKnee','jumpBlock','swing','deep','snap']
 
-
-// Preserve the drawing's proportions and foot height. Choose the closest
-// string bed first, then shift the entire pose within the player's stance.
-function contact(hit:Swing,air:boolean){
-  if(air&&hit.ahead>=0&&hit.height>=34){
-    if(hit.height>55&&hit.ahead<33)return hit.ahead>23?'smash':'strikeHigh'
-    if(hit.height>49&&hit.ahead>=18&&hit.ahead<32)return 'switchKnees'
-    return hit.ahead<21?'jumpBlock':'swing'
-  }
-  let best:Frame='push',score=Infinity
-  for(const name of air?returns:plantedReturns){
+function closest(hit:Swing,names:readonly Frame[],air=false){
+  let best=names[0],score=Infinity
+  for(const name of names){
     const tip=tips[name]!
-    const d=Math.hypot(tip.x-hit.ahead,1.25*(tip.y+hit.height))
+    const d=(tip.x-hit.ahead)**2+(air?1:2)*(tip.y+hit.height)**2
     if(d<score){score=d;best=name}
   }
   return best
 }
 
-// Time is relative to contact. A frame starts at its cue and stays until
-// the next one, regardless of how often the browser draws the court.
-type Cue=readonly [number,Frame]
-const windup:Cue[]=[
-  [-.135,'lead'],[-.113,'draw'],[-.095,'pass'],[-.079,'cock'],
-  [-.063,'whip'],[-.047,'vertical'],[-.031,'tipForward'],[-.015,'reachHigh']
-]
-const through:Cue[]=[
-  [0,'strikeHigh'],[.022,'switchKnees'],[.041,'driveKnee'],[.061,'kneeLead'],
-  [.082,'relaxAnkle'],[.103,'sweep'],[.124,'fold'],[.146,'cross'],[.17,'tuck']
-]
-const settle:Cue[]=[
-  [0,'turn'],[.03,'land'],[.062,'absorb'],[.105,'unwind'],
-  [.146,'level'],[.19,'reset'],[.255,'idle']
-]
-function timed(cues:Cue[],t:number){
-  let frame=cues[0][1]
-  for(const [start,name] of cues){
-    if(t<start)break
-    frame=name
-  }
-  return frame
+// Sample a strip starting at a one-based drawing number. Airborne
+// takeoff follows actual height, while the whip follows the shot clock.
+function sample(strip:readonly Frame[],first:number,cues:readonly number[],time:number){
+  let i=0
+  while(i+1<cues.length&&time>=cues[i+1])i++
+  return strip[first-1+i]
 }
+const liftTicks=[-21,-17,-13,-9,-6,-2,0,1,2,4,7,11,19,23,28,33]
+export const liftLead=-liftTicks[0]/60
+const groundTimes=[-.14,-.117,-.096,-.075,-.055,-.035,-.018]
+const ascent=[0,4,8,12,16,20,23,26,29,32,35,37,39,41]
+const windup=[-.12,-.10,-.08,-.06,-.04,-.02]
+const swing=[0,.022,.041,.061,.082,.103,.14]
+const landingTimes=[0,.033,.083,.133,.20,.255]
 
-// One clock for the planted forehand, whether the shot connects or not.
-// The incoming shuttle can cue the wind-up. Only a hit or a free swing
-// advances past the raised elbow.
-const prepareGround:Cue[]=[
-  [-.14,'readyStep'],[-.117,'raiseHead'],[-.096,'openChest'],[-.075,'pointUp'],
-  [-.055,'loadArm'],[-.035,'elbowUp'],[-.018,'unfold']
-]
-const forehand:Frame[]=[
-  'top','snapForward','meet','press','flatArc','swingDown','downArc',
-  'hipArc','turnWrist','across','finishTurn','releaseElbow','returnLow',
-  'guideGrip','returnFlat','liftGrip','returnUp'
-]
-const liftPath:Frame[]=['skim','liftLow','liftFlat','liftUp','returnUp']
-const recoverPath:Frame[]=['block','returnFlat','readyStep','returnUp']
-const behindPath:Frame[]=['dig','behind','backhand','openChest','readyStep','returnUp']
-const shortPath:Frame[]=['push','liftFlat','liftUp','returnUp']
-const closeLift:Frame[]=['drop','returnLow','returnFlat','readyStep','returnUp']
-
-// Continue from the angle actually used at contact. A drive skips the
-// overhead part of the arc, a pickup rises from below, and a block only
-// retracts. The same recovery clock also drives missed strokes.
+function groundContact(hit:Swing):Frame{
+  if(hit.kind==='serve')return 'serve'
+  if(hit.ahead< -5)return closest(hit,actions.backhand)
+  if(hit.kind==='block')return closest(hit,[...short,...high,...low])
+  if(hit.height<32)return closest(hit,low)
+  if(hit.height<47)return closest(hit,[...short,'press','serve','guard','liftFlat'])
+  return closest(hit,high)
+}
 function groundFollow(hit:Swing,start:Frame):Frame{
-  let path=forehand,first=0
-  if(start==='dig'||start==='behind'||start==='backhand'){
-    path=behindPath
-  }else if(hit.kind==='block'||start==='block'||start==='guard'){
-    path=recoverPath
-  }else if(start==='drop'||start==='scoop'){
-    path=closeLift
-  }else if(hit.height<21||hit.kind==='serve'){
-    path=liftPath
-    first=hit.height<9?0:1
-  }else if(hit.height<36||hit.kind==='weak'){
-    path=shortPath
-  }else{
-    first=start==='overhead'||start==='reach'?0:forehand.indexOf(start==='highArc'?'press':'flatArc')
+  const {age}=hit
+  if(hit.ahead< -5)return plantedFrame([start,'loosen','liftLower','liftRelax','liftReset'],age,start)
+  if(hit.kind==='block')return plantedFrame([start,'returnFlat','returnUp','square'],age,start)
+  if((hit.height<32||start==='liftFlat'||start==='liftGrip')&&hit.kind!=='serve'){
+    // A low save replaces the moment of contact only. Continue upwards.
+    if(age<1/60)return start
+    return sample(lift,1,liftTicks,age*60+(hit.height>=32?2:hit.height>22?1:0))
   }
-  // An alternate contact drawing occupies the equivalent slot on the arc.
-  const slot=path.indexOf(start)
-  if(slot>=0)first=slot
-  const hold=path===forehand?'finishTurn':path===behindPath?'backhand':
-    path===liftPath||path===shortPath?'liftUp':path[0]
-  const frame=plantedFrame(path,hit.age,hold,first)
-  return frame===path[first]?start:frame
+  if(hit.kind==='serve'||start==='serve')return plantedFrame([start,'liftFlat','liftUp','liftHold','liftRelease','liftLower','liftRelax','liftReset'],age,'liftHold')
+  if(hit.height<47)return plantedFrame([start,'swingDown','downArc','guideGrip','returnFlat','liftGrip','returnUp','square'],age,'downArc')
+  const index=forehand.indexOf(start)
+  const first=Math.max(0,index)
+  const pose=plantedFrame(forehand,age,'finishTurn',first)
+  return pose===forehand[first]?start:pose
 }
 
-function aim(height:number,vy:number):Frame{
-  if(vy>0&&height<11)return height<5?'pushOff':'spring'
-  return height<17?'rise':height<24?'lift':height<33?'float':height<40?'coil':'arch'
-}
-
-function follow(age:number,height:number,vy:number):Frame{
-  if(age<.196)return timed(through,age)
-  // Once the racket is hidden, let actual descent drive the trailing
-  // heel and front foot. A high early strike can stay extended longer.
-  if(vy>=0||height>34)return 'trail'
-  if(height>28)return 'lower'
-  if(height>14)return 'descend'
-  return 'toe'
+function follow(age:number,height:number,vy:number,start:Frame):Frame{
+  if(age<swing[1])return start
+  if(age<.17){
+    // A lower contact joins the forward arc without rewinding to the apex.
+    const skip=start==='driveKnee'?2:start==='swing'||start==='switchKnees'?1:0
+    return sample(smash,22+skip,swing.slice(0,swing.length-skip),age)
+  }
+  return vy>=0||height>34?'tuck':height>15?'descend':'toe'
 }
 
 export function magicianPose(m:BodyMotion){
-  const {id,feet,progress,age,landing,hit,height,vy}=m
-  const air=height>0||landing!==undefined
-  let name:Frame='idle',contactPose:Frame|undefined
-  // A late whiff may still be swinging on touchdown. Finish the same
-  // stroke instead of starting a second, grounded forehand.
-  if(air&&!hit&&age!==undefined&&age<.196&&(age>=windup[0][0]||landing!==undefined)){
-    name=age<windup[0][0]?'rise':age<0?timed(windup,age):timed(through,age)
-  }else if(landing!==undefined){
-    name=timed(settle,landing)
-  }else if(hit&&!air){
-    contactPose=contact(hit,false)
-    name=groundFollow(hit,contactPose)
-  }else if(hit&&hit.age<.022){
-    name=contactPose=contact(hit,true)
-  }else if(air&&hit){
-    // Low interceptions and blocks skip the overhead leg exchange.
-    if(hit.height<36||hit.ahead< -5||hit.kind==='block'||hit.kind==='weak'){
-      name=hit.age<.042?contact(hit,true):hit.age<.122?'snap':'turn'
-    }else name=follow(hit.age,height,vy)
+  const {id,feet,progress,landing,hit,height,vy}=m
+  const age=hit?.age??m.age,air=height>0||landing!==undefined
+  let name:Frame='idle',contact:Frame|undefined
+  let x=0,y=0
+  if(landing!==undefined&&(hit||age===undefined||age>=.17)){
+    name=sample(smash,31,landingTimes,landing)
   }else if(air){
-    // Footwork keeps frame 14 after an aerial swing expires. Only an
-    // unplayed jump should reverse the wind-up according to height.
-    if(id===14||(age!==undefined&&age>=.196))name=follow(age??Infinity,height,vy)
-    else name=aim(height,vy)
+    if(hit){
+      contact=closest(hit,hit.ahead< -5?actions.backhand:hit.height<34?low:aerial,true)
+      if(hit.height<36||hit.ahead< -5||hit.kind==='block'||hit.kind==='weak'){
+        name=hit.age<.042?contact:hit.age<.122?'snap':'descend'
+      }else name=follow(hit.age,height,vy,contact)
+    }else if(age!==undefined&&age>=0||id===14&&age===undefined){
+      name=follow(age??Infinity,height,vy,'strikeHigh')
+    }else if(age!==undefined&&age>=windup[0]){
+      name=sample(smash,16,windup,age)
+    }else{
+      name=m.approach&&vy>0&&height<12
+        ?sample(actions.approach,m.approach==='left'?1:5,[0,3,6,9],height)
+        :sample(smash,2,ascent,height)
+      // Keep the boots planted while compressing; the match supplies height.
+      y=height*(1-ease(height,12,32))
+    }
+  }else if(hit){
+    contact=groundContact(hit)
+    name=groundFollow(hit,contact)
   }else if(id===10&&feet===undefined){
-    name='pushOff'
+    name=m.approach?actions.approach[m.approach==='left'?0:4]:'load'
+  }else if(id===15&&age!==undefined&&age<0){
+    name=sample(lift,1,liftTicks,age*60)
   }else if(age!==undefined){
-    name=age<0?timed(prepareGround,age):plantedFrame(forehand,age,'finishTurn')
-  }else if(feet!==undefined&&feet<8)name=runFrame(steps,feet,progress)
+    name=age<0?sample(ground,1,groundTimes,age):plantedFrame(forehand,age,'finishTurn')
+  }else if(feet!==undefined&&feet<8)name=runFrame(actions.run,feet,progress)
   else if(id===9)name='load'
-  else if(id===15)name='guard'
   else if(id!==8)name='guard'
 
-  const tip=tips[name]
-  let x=0,y=0
-  if(contactPose&&hit){
-    const weight=air?1-ease(hit.age,.006,.022):1-ease(hit.age,.022,.083)
-    const anchor=tips[contactPose]!
+  if(contact&&hit){
+    const anchor=tips[contact]!
+    const weight=1-ease(hit.age,.012,air?.064:.083)
     x=Math.max(-8,Math.min(8,hit.ahead-anchor.x))*weight
     if(air)y=Math.max(-6,Math.min(6,height,-hit.height-anchor.y))*weight
   }
-  const bat=tip&&{x:x+tip.x-15*Math.cos(tip.angle),y:y+tip.y-15*Math.sin(tip.angle),angle:tip.angle,reach:15}
+  const tip=tips[name]
+  const bat=tip&&{x:x+tip.x-tip.reach*Math.cos(tip.angle),y:y+tip.y-tip.reach*Math.sin(tip.angle),angle:tip.angle,reach:tip.reach}
   return {name,x,y,bat}
 }
-
-export const actions={
-  idle:['idle'],
-  run:steps,
-  ground:[...prepareGround.map(([,n])=>n),...forehand],
-  smash:['load','pushOff','spring','rise','lift','float','coil','arch',
-    ...windup.map(([,n])=>n),...through.map(([,n])=>n),'trail','lower','descend','toe',
-    ...settle.slice(0,-1).map(([,n])=>n)],
-  lift:['skim','liftLow','liftFlat','liftUp'],
-  backhand:['dig','behind','backhand'],
-  reach:['guard','push','lunge','stretch','scoop'],
-  defence:['block','drop','jumpBlock','low'],
-  drive:['reach','overhead','highArc','drive'],
-  air:['smash','swing','snap']
-} satisfies Record<string,readonly Frame[]>

@@ -16,7 +16,7 @@ import {runSubsteps} from '../characters/common/frames'
 import {groundEnd} from '../characters/common/ground'
 import {groundLead,liftLead} from '../characters/engineer/ground'
 import {breathCycle,breathDuration,engineerPose} from '../characters/engineer/animation'
-import {magicianPose} from '../characters/magician/animation'
+import {magicianPose,liftLead as magicianLiftLead} from '../characters/magician/animation'
 
 import {slots as engineerSlots} from '../characters/engineer/renderer'
 import {slots as magicianSlots} from '../characters/magician/renderer'
@@ -50,9 +50,10 @@ let stamps:number[]=[]
 const stride=.075, takeoff=.29, ascent=.345, air=.71
 const plant=164,start=plant-8*12,advance=24
 const interval=()=>mode==='combo'?.35+8*stride:0
-const launch=()=>interval()+takeoff
+const movingJump=()=>mage&&mode==='combo'
+const launch=()=>interval()+(movingJump()?0:takeoff)
 const planted=()=>mode==='ground'||mode==='lift'
-const lead=()=>mode==='lift'?liftLead:ascent
+const lead=()=>mode==='lift'?(mage?magicianLiftLead:liftLead):ascent
 const contact=()=>launch()+lead()
 const landing=()=>launch()+air
 const landingEnd=mech?settleDuration:landingDuration
@@ -60,7 +61,7 @@ const retreat=()=>landing()+(mech?landingEnd+.12:.59)
 const length=()=>mode==='idle'?breathDuration:mode==='run'?8*stride:mode==='combo'?retreat()+.81:landing()+(mech&&!planted()?landingEnd+.4:.77)
 const hasShot=()=>mode!=='run'&&mode!=='idle'
 const target={ahead:17,height:62}
-const plantedTarget=()=>mode==='lift'?{ahead:20,height:18}:storm?{ahead:15,height:60}:{ahead:3,height:66}
+const plantedTarget=()=>mode==='lift'?{ahead:20,height:mage?17:18}:storm?{ahead:15,height:60}:mage?{ahead:16,height:65}:{ahead:3,height:66}
 const shotX=()=>plant+(mode==='combo'?advance*ascent/air:0)+(planted()?plantedTarget():target).ahead
 const shotY=()=>FLOOR-(planted()?plantedTarget().height:52+target.height)
 const clamp=(n:number)=>Math.max(0,Math.min(n,1))
@@ -70,7 +71,7 @@ const strides=Array.from({length:8*perStep},(_,i)=>Math.floor(i/perStep))
 // Start the displayed cycle one step later so it ends on heel contact.
 // Fit the braking pose inside the existing preparation time.
 const approach=()=>mech&&mode==='combo'
-const strideOffset=()=>approach()?1:0
+const strideOffset=()=>approach()?1:mage&&mode==='combo'?5:0
 const slotAt=(id:number,age:number,progress:number)=>{
   const motion=stroke(id,age)
   const body={id,progress,...jumpAt(age),...motion,
@@ -99,24 +100,28 @@ const mechanical:Record<string,string>={
   liftRelease:'卸力',liftLower:'落臂',liftRelax:'放松',liftReset:'回位'
 }
 const phases:Record<string,string>={
-  pushOff:'蹬地',spring:'离地',rise:'伸展',lift:'提膝',coil:'架拍',float:'展肩',arch:'瞄球',
-  lead:'领肘',draw:'引拍',pass:'转髋',cock:'屈肘',whip:'加速',vertical:'竖拍',
-  tipForward:'伸臂',reachHigh:'迎球',strikeHigh:'击球',switchKnees:'换腿',driveKnee:'送膝',
-  kneeLead:'带膝',relaxAnkle:'垂脚',sweep:'下压',fold:'收腕',cross:'转肩',tuck:'收拍',
-  trail:'随挥',lower:'放腿',descend:'下落',toe:'探地',turn:'触地',land:'屈膝',
+  gather:'落脚',closeStride:'收步',setHeel:'落跟',plantStep:'制动',
+  dip:'屈膝',shift:'后移',brake:'制动',coil:'蓄力',pushOff:'蹬地',spring:'伸膝',rise:'离地',
+  raise:'抬臂',open:'展肩',rack:'架拍',aim:'瞄球',stretchUp:'拉开',float:'蓄满',arch:'滞空',
+  lead:'收左臂',draw:'转髋',pass:'领肘',cock:'引拍',whip:'挥臂',vertical:'加速',
+  strikeHigh:'击球',switchKnees:'压拍',driveKnee:'穿过',kneeLead:'随挥',relaxAnkle:'内收',
+  cross:'卸力',tuck:'定势',descend:'下落',toe:'准备落地',turn:'左脚着地',land:'右脚落稳',
   absorb:'缓冲',unwind:'回身',level:'提拍',reset:'回位',
-  raiseHead:'提拍',unfold:'展臂',snapForward:'甩腕',swingDown:'下压',turnWrist:'收腕',
+  raiseHead:'侧身',unfold:'领肘',snapForward:'送拍',swingDown:'转肩',turnWrist:'卸力',
   finishTurn:'保持随挥',releaseElbow:'松肘',guideGrip:'回拍',liftGrip:'抬腕',
-  readyStep:'屈膝',openChest:'展肩',pointUp:'瞄球',loadArm:'引拍',elbowUp:'领肘',
-  top:'击球',meet:'送拍',press:'压腕',flatArc:'前挥',downArc:'下摆',hipArc:'转肩',
-  across:'收拍',returnLow:'回身',returnFlat:'收肘',returnUp:'提拍'
+  readyStep:'预备',openChest:'抬左手',pointUp:'引拍',loadArm:'蓄力',elbowUp:'蹬转',
+  top:'击球',meet:'穿过',press:'随挥',flatArc:'下压',downArc:'入髋',hipArc:'收拍',
+  returnLow:'回身',returnFlat:'回正',returnUp:'立拍',square:'回稳',
+  liftReady:'预备',loosen:'松握',drawBack:'后引',fullyDrawn:'引拍到位',sendArm:'前送',lag:'拍头滞后',
+  liftLow:'挑球',liftSend:'送拍',liftFlat:'随挥',liftUp:'内旋',bend:'屈肘',liftHold:'定势',
+  liftRelease:'卸力',liftLower:'放松',liftRelax:'回正',liftReset:'回稳'
 }
 let labels:string[]=[]
 // Sample the same resolver as the match. A new thumbnail is created only
 // when the whole drawing changes, including the short contact poses.
 function wholeTimeline(){
   const ground=planted()
-  let previous:string|undefined=ground?undefined:storm?'0':mech?'load':undefined
+  let previous:string|undefined=ground?undefined:storm?'0':'load'
   for(let ms=0;ms<(ground?lead()+plantedEnd:air+landingEnd)*1000;ms++){
     const stamp=launch()+ms/1000,age=stamp-contact()
     if(ground&&mode!=='lift'&&age<(mech?-groundLead:-.14))continue
@@ -135,10 +140,16 @@ function timeline(){
   node('overdrive').hidden=!canBoost()
   const run=mode==='run'||mode==='combo'
   const approachSteps=run?strides.map(step=>(step+strideOffset())%8):[]
-  ids=mode==='run'?approachSteps:planted()?[8]:[8,...approachSteps,9]
+  ids=mode==='run'?approachSteps:planted()?[8]:movingJump()?[8,...approachSteps]:[8,...approachSteps,9]
   stamps=ids.map((id,i)=>id===8?0:id===9?(run?interval():.14):
     (mode==='run'?0:.35)+stride*(mode==='run'?i:i-1)/perStep)
-  labels=ids.map(id=>mech&&id===9?'蓄力':names[id])
+  labels=ids.map((id,i)=>{
+    if(mage&&id<8){
+      const step=id*2+(mode==='run'?i:i-1)%2
+      return (step<8?'右':'左')+['前伸','落脚','承重','移髋','提跟','蹬地','离地','后摆'][step%8]
+    }
+    return mage&&id===9?'预备':names[id]
+  })
   if(approach()){
     stamps[stamps.length-1]+=.07
     ids.splice(-1,0,11)
@@ -252,7 +263,7 @@ function position(){
     const u=clamp((time-launch())/air)
     height=jumpAt(time-contact()).height
     if(mode==='combo')x+=advance*u
-    if(time>=landing()+(mage?.255:landingEnd)){id=8;i=0}
+    if(time>=landing()+landingEnd){id=8;i=0}
     if(mode==='combo'&&time>=retreat()){
       const q=clamp((time-retreat())/(10*stride))
       x=plant+advance+(start-plant-advance)*q
@@ -320,6 +331,7 @@ function jumpAt(age:number){
   return {height:208*u*(1-u),vy:208*(1-2*u)/air}
 }
 function stroke(id:number,age:number){
+  if(movingJump()&&id===10)return {approach:'left' as const,turnTime:age}
   if(approach()&&id===11)return {turnTime:-groundLead,feet:8}
   if(mode==='run'||age< -lead()-.0001||id===8)return {}
   if(planted()){

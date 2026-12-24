@@ -221,7 +221,7 @@ export class Court extends Phaser.Scene {
       if(!this.reducedMotion.matches)puff(c,step.dust.x,this.elapsed-step.dust.t,step.dust.small)
       drawPlayer(c,visible,id,this.elapsed,{
         celebrate:finished&&p.side===m.server,tag:!practice&&m.phase==='ready'&&!p.cutIn,
-        hit:swing??step.followThrough,landing:step.landing,turnTime:step.turnTime,
+        hit:swing??step.followThrough,landing:step.landing,turnTime:step.turnTime,approach:step.approach,
         feet:step.feet,freeSwing:step.freeSwing,progress:step.progress,
         reduced:this.reducedMotion.matches
       })
