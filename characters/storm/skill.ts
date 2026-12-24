@@ -6,7 +6,7 @@ export const FIELD = Math.round(8 / REAL_STEP)
 export const WARNING = Math.round(.55 / REAL_STEP)
 export const SHOCK_TICKS = Math.round(3 / REAL_STEP)
 export const MAX_SHOCK = 3
-export const shockPercent = (stacks:number)=>stacks*10
+export const shockPercent = (stacks:number)=>stacks*15
 export const FLASH = Math.round(.24 / REAL_STEP)
 export const JUDGMENT_SPEED = 1.2
 export const RADIUS = 32, JUDGMENT_RADIUS = 44

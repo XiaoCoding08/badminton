@@ -39,7 +39,7 @@ export class Partner {
     const predict = (t:number) => b.x + b.vx*(1-Math.exp(-b.drag*t))/b.drag
     const deep = predict(time) > 395
     const loose = b.quality==='weak'
-    const joker = isJoker(m.players[1].hand[0])
+    const joker = isJoker(m.players[1].hand)
     const attack = !joker && (deep || loose) && !b.smash && this.random() < cfg.jump*(loose ? 2 : 1)
     const first = m.rally === 1
     const fast = b.smash && b.quality==='perfect'
@@ -107,7 +107,7 @@ export class Partner {
     if (receiving && this.elapsed>=this.swingAt) {
       input.shot = this.shot
       // Read the opponent again at contact, after they have had time to move.
-      if(!isJoker(cpu.hand[0]) && this.level!=='easy' && m.rally>1 && !m.ball.smash){
+      if(!isJoker(cpu.hand) && this.level!=='easy' && m.rally>1 && !m.ball.smash){
         const x=m.players[0].x
         if(x<90 && this.random()<.75)input.shot='drop'
         if(x>154 && this.random()<.75)input.shot='clear'

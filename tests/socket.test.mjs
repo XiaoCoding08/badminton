@@ -99,7 +99,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v13',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v14',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -183,6 +183,13 @@ test('clients with the old shared return charge rate cannot join',async t=>{
 test('clients using the old reversal penalty cannot join stacking lightning matches',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v12',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients using the three-card queue cannot join single-card matches',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v13',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

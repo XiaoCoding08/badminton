@@ -145,7 +145,7 @@ export function meterArt(view:Meter,slot:number){
  }
  if(hero==='magician'){
   const {cards,concealed:hidden}=view
-  const prime=cards[0]==='B',rare=prime||cards[0]==='J'
+  const prime=cards==='B',rare=prime||cards==='J'
   const tint=rare?gold:'#e0bfff',edge=rare?g:iris
   body+=glow(33,31,51,45,prime&&rare?'hot':'magic')
   defs+=grad('velvet','#8669dc','#392078','#1e123c','#6946be')+
@@ -194,12 +194,7 @@ export function meterArt(view:Meter,slot:number){
       path('M-34 -14Q-14 -24 -10 7M-21 -14L-24 -18M-13 -9L-11 -14M-12 -4L-18 -8','none',white,1.15))+
     circ(-10,8,5.6,fill('brass'),deep)+circ(-10,8,3.6,iris,'#ffe8bc')+shine(-10,7,.76)
   body+=group('translate(31 26) rotate(-12) scale(.95)',hat)
-  for(let k=cards.length-1;k>=0;k--){
-   const x=46-k*14,y=40+3*k
-   const face=group('scale(.76)',card(cards[k],15-k*29))
-   body+=group('translate('+x+' '+y+')',face)
-  }
-  if(cards.length>1)body+=circ(10,53,8,deep,g,1.3)+txt(10,57,String(cards.length),white,11,'middle')
+  if(cards)body+=group('translate(46 40) scale(.76)',card(cards,15))
   body+=shine(53,51,.85)
   if(rare)body+=shine(54,11,1.2)+shine(12,42,.72)+anim('dust',flare(3,19,gold,.6)+flare(60,28,white,.58)+flare(7,48,white,.51))
  }

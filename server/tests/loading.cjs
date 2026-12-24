@@ -36,6 +36,14 @@ async function test(){
   async function checkPicker(page,hero,skill,team){
    assert.deepEqual(await page.locator('.panorama img:visible').evaluateAll(images=>images.map(i=>i.id)),[hero+'Art'])
    assert.equal(await page.innerText('.skillTitle strong'),skill)
+   const intro=page.locator('#skillText')
+   assert.equal(await intro.locator('#highlightName').innerText(),{storm:'神罚降临',magician:'压轴演出',engineer:'火力全开'}[hero])
+   const lines=await intro.locator('span').evaluateAll(parts=>parts.map(part=>
+     Math.round(part.getBoundingClientRect().height/parseFloat(getComputedStyle(part).lineHeight))))
+   assert.deepEqual(lines,[2,2],hero+' skill description should fit four lines')
+   assert.equal(await page.isVisible('#cpuSkill'),team==='CPU')
+   const controls=page.locator('.skillControls span:visible')
+   assert.ok(await controls.evaluate(e=>e.offsetHeight<=2*parseFloat(getComputedStyle(e).fontSize)),hero+' controls should fit one line')
    assert.deepEqual(await page.locator('#portraits i:visible').allTextContents(),[team])
    assert.equal(await page.isVisible('.showdown'),false)
    assert.equal(await page.isVisible('.fighterName'),false)
@@ -57,7 +65,7 @@ async function test(){
   await checkPicker(warm.page,'magician','虚实之间','1P')
   await warm.page.click('#fight')
   await checkPicker(warm.page,'magician','虚实之间','CPU')
-  assert.ok(await warm.page.isVisible('#cpuSkill'))
+  assert.match(await warm.page.innerText('#cpuSkill'),/假球/)
   await warm.page.keyboard.press('d')
   await warm.page.keyboard.press('k')
   await checkPicker(warm.page,'magician','虚实之间','1P')

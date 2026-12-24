@@ -141,7 +141,7 @@ test('ordinary returns draw on the seventh feed and charge the cannon on the fif
       until(m,()=>m.ball.ticks===152)
       m.step([{dir:0,shot:'clear'},empty()])
       assert.equal(m.last,0)
-      assert.equal(p.rage,Math.min(100,i*amount))
+      assert.equal(p.rage,hero==='magician'&&i===limit?0:Math.min(100,i*amount))
       assert.equal(p.hand.length,hero==='magician'&&i===limit?1:0)
       finish(m)
     }
@@ -161,14 +161,17 @@ test('feeds build meter, only active heroes cast during reload and the machine c
       until(m,()=>m.ball.ticks===127)
       m.step([{dir:0,shot:'clear'},empty()])
       finish(m)
-      assert.equal(p.rage,Math.min(i*gain,100))
+      if(hero==='magician'){
+        assert.equal(p.rage,i<4?i*gain:Math.min((i-4)*gain,34))
+        assert.equal(p.draws,i<4?0:1)
+      }else assert.equal(p.rage,Math.min(i*gain,100))
       assert.equal(m.players[1].rage,0)
     }
     m.step([{dir:0,ultimate:true},empty()])
-    assert.equal(p.rage,hero==='storm'?0:100)
-    assert.equal(p.hand.length,hero==='magician'?3:0)
+    assert.equal(p.rage,hero==='storm'?0:hero==='magician'?34:100)
+    assert.equal(p.hand.length,hero==='magician'?1:0)
     if(hero==='magician'){
-      p.hand='NNN' // even ordinary cards stay queued on smashes
+      p.hand='N' // even an ordinary card stays in hand on smashes
     }
     assert.equal(p.judgmentReady,hero==='storm')
     for(let i=1;i<=2;i++){
@@ -190,8 +193,9 @@ test('feeds build meter, only active heroes cast during reload and the machine c
         assert.equal(m.zones[0].x,m.players[1].x)
         assert.equal(p.rage,0)
       }else{
-        assert.equal(p.rage,100)
-        assert.equal(p.hand,'NNN')
+        assert.equal(p.rage,34)
+        assert.equal(p.hand,'N')
+        assert.equal(p.draws,1)
       }
       finish(m)
     }

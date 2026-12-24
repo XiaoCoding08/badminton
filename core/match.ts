@@ -1,4 +1,4 @@
-import {deckState,deal,spend,toss,warp,isJoker,RELAY_TICKS,relayBonus} from '../characters/magician/cards.ts'
+import {DRAW_COST,deckState,deal,spend,toss,warp,isJoker,RELAY_TICKS,relayBonus} from '../characters/magician/cards.ts'
 import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
 import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY,JUMP_GRAVITY} from './constants.ts'
@@ -10,6 +10,7 @@ export const STUN = Math.round(.45 / REAL_STEP)
 export {WARNING,FLASH,RADIUS,type Zone} from '../characters/storm/skill.ts'
 export {KNOCK,SLOW,OVERDRIVE} from '../characters/engineer/skill.ts'
 
+export const chargeLimit=(p:Player)=>p.hero==='magician'?DRAW_COST:100
 export const WIN_SCORE = 11
 const MOVE_SCALE = .81
 export const RUN_SPEED = 202 * MOVE_SCALE
@@ -75,14 +76,16 @@ export class Match {
   }
 
   private gain(p:Player,amount:number){
-    if(!p.hero||p.rage===100)return
-    p.rage=Math.min(100,p.rage+amount)
+    if(!p.hero)return
+    const limit=chargeLimit(p),wasFull=p.rage===limit
+    // Spending frees the slot before this gain, even if the meter was capped.
+    p.rage=Math.min(limit,p.rage+amount)
     if(p.hero==='magician')deal(p,this.stormSeed)
-    if(p.rage===100)this.events.push('charged')
+    if(!wasFull&&p.rage===limit)this.events.push('charged')
   }
 
   startCharged(p:Player,practice=false){
-    p.rage=100
+    p.rage=chargeLimit(p)
     if(p.hero==='magician')deal(p,this.stormSeed,practice)
   }
 

@@ -1,5 +1,5 @@
-import { FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
-import {cardCount,RELAY_TICKS} from '../characters/magician/cards.ts'
+import {chargeLimit, FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
+import {RELAY_TICKS} from '../characters/magician/cards.ts'
 import {FIELD,SHOCK_TICKS,MAX_SHOCK,RADIUS,JUDGMENT_RADIUS} from '../characters/storm/skill.ts'
 import {contactTicks,strikeFor} from '../core/impact.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
@@ -99,9 +99,9 @@ function validState(m:OnlineState) {
   if(m.ball.skill==='magician'&&(m.ball.smash||m.ball.duration<.1||m.ball.drag<.1||m.ball.drag>5||!m.ball.vx))return false
   if(![m.ball.x,m.ball.y,m.ball.vx,m.ball.vy,m.ball.drag,m.ball.gravity,m.delay].every(Number.isFinite))return false
   return m.players.every((p,i)=>p && p.side===i && p.facing===(i?-1:1) &&
-    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,100)&&typeof p.hand==='string'&&/^[JNB]{0,3}$/.test(p.hand)&&
-    ticks(p.jokers,p.hero==='magician'?2:0)&&p.hand.indexOf('B')===p.hand.lastIndexOf('B')&&
-    p.hand.length===(p.hero==='magician'?cardCount(p.rage):0)&&
+    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,chargeLimit(p))&&
+    (p.hero==='magician'?['','N','J','B'].includes(p.hand)&&(p.hand!==''||p.rage<chargeLimit(p)):p.hand==='')&&
+    ticks(p.jokers,p.hero==='magician'?2:0)&&
     ticks(p.misses,4)&&ticks(p.draws,0xffffffff)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.cutIn,CUT_IN_TICKS) &&
     typeof p.pursuit==='boolean'&&(!p.pursuit||p.hero==='engineer'&&p.side!==m.last&&m.phase==='play')&&
     ticks(p.field,FIELD)&&typeof p.judgmentReady==='boolean'&&(!p.judgmentReady||p.field>0)&&
@@ -280,7 +280,7 @@ export class OnlineMatch {
     if(m.players.some((p,i)=>height[i]===0&&p.height>0&&!(m.ball.relay&&m.last===i)))events.push('jump')
     if(m.players.some((p,i)=>p.field&&!previous[i].field))events.push('field')
     if(m.players.some((p,i)=>p.cutIn&&!previous[i].cutIn))events.push('awaken')
-    if(m.players.some((p,i)=>p.rage===100&&previous[i].rage<100))events.push('charged')
+    if(m.players.some((p,i)=>p.rage===chargeLimit(p)&&previous[i].rage<p.rage))events.push('charged')
     for(const z of m.zones)if(z.left<=0&&!struck.includes(z.id))events.push(z.hit?'shock':'strike')
     m.events=events
     return m

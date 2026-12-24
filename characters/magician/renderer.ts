@@ -48,21 +48,21 @@ export const draw:DrawBody=(c,p,t,motion)=>{
   drawCell(c,sheets,slots[name],x,y)
   // Keep the remaining hand off the racket during the reveal and swing.
   if(p.cutIn>=12)return
-  for(let i=0;i<p.hand.length;i++){
-    const phase=(reduced?0:t*3)+i*.82
-    const first=i===0&&p.hand[i]!=='?'
-    const black=p.hand[i]==='B',joker=black||p.hand[i]==='J'
+  if(p.hand){
+    const phase=reduced?0:t*3
+    const visible=p.hand!=='?'
+    const black=p.hand==='B',joker=black||p.hand==='J'
     c.save()
     c.globalAlpha*=1-p.cutIn/12
-    c.translate(x-16-i*8,y+(tops[name]??-55)+5+i*3+1.15*Math.sin(phase)-(first?2:0))
-    c.rotate(-.17-i*.17+.14*Math.sin(phase))
-    if(first)c.scale(1.1,1.1)
-    if(joker||first){
+    c.translate(x-16,y+(tops[name]??-55)+5+1.15*Math.sin(phase)-(visible?2:0))
+    c.rotate(-.17+.14*Math.sin(phase))
+    if(visible){
+      c.scale(1.1,1.1)
       c.shadowColor=joker?'#ffd632':'#d6afff'
       c.shadowBlur=9
     }
     if(black)c.scale(1.22,1.22)
-    c.drawImage(cards[black?5:joker?3:p.hand[i]==='?'?4:i],-3,-4,6,8)
+    c.drawImage(cards[black?5:joker?3:p.hand==='?'?4:0],-3,-4,6,8)
     c.restore()
   }
 }

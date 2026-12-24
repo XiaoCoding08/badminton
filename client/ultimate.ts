@@ -9,9 +9,9 @@ import {presentation} from '../characters/presentation'
 import {mix} from '../characters/common/jump'
 
 const illustrations={
-  storm:{url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT',name:'神罚降临'},
-  magician:{url:finaleUrl,x:.69,y:.55,title:'GRAND FINALE',name:'压轴演出'},
-  engineer:{url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE',name:'火力全开'}
+  storm:{url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT'},
+  magician:{url:finaleUrl,x:.69,y:.55,title:'GRAND FINALE'},
+  engineer:{url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE'}
 }
 const images:Partial<Record<Hero,HTMLImageElement>>={}
 const prepared=new Map<Hero,Promise<void>>()
@@ -131,7 +131,7 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   c.fillText((p.side+1)+'P   /   '+special.title,0,-10)
   c.fillStyle='#fffcee'
   c.font='900 '+mix(28,21,shared)+'px "Songti SC","STSong",serif'
-  c.fillText(special.name,0,mix(18,13,shared))
+  c.fillText(heroes[hero].highlight,0,mix(18,13,shared))
   c.restore()
   c.strokeStyle=accent
   c.lineWidth=1.6

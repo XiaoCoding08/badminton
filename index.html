@@ -116,12 +116,16 @@
       <div class="skillBar">
         <div class="heroName"><i></i><strong></strong></div>
         <div class="skillTitle"><strong></strong><small></small></div>
-        <p id="skillText"></p>
+        <div id="skillText">
+          <span id="skillEffect"></span>
+          <div class="highlightTitle"><i>高光</i><strong id="highlightName"></strong></div>
+          <span id="highlightEffect"></span>
+        </div>
         <div class="skillControls">
-          <span id="manualSkill">充满后按 <kbd id="ultimateKey"></kbd> 释放</span>
+          <span id="manualSkill">对打时按 <kbd id="ultimateKey"></kbd> 开雷场</span>
           <span id="cardSkill" hidden></span>
-          <span id="passiveSkill" hidden>被动 · 充满后自动强化扣杀</span>
-          <span id="cpuSkill" hidden>电脑自动释放</span>
+          <span id="passiveSkill" hidden></span>
+          <span id="cpuSkill" hidden></span>
           <label id="fullOption"><input type="checkbox" id="fullRage">开局充能 100%</label>
         </div>
       </div>
@@ -162,7 +166,7 @@
         <div id="portraits" role="group" aria-label="选择角色"></div>
       </div>
       <div id="feedTips">
-        <strong>连续喂球</strong><span id="feedSkill">回球充能，充满后按 L 开大</span>
+        <strong>连续喂球</strong><span id="feedSkill">回球攒满天威，按 L 开启雷场</span>
         <label><input type="checkbox" id="practiceFullRage">开局充能 100%</label>
       </div>
     </section>
@@ -231,7 +235,7 @@
     <div class="control"><kbd data-code="KeyW">W</kbd><span>跳跃</span></div>
     <div class="control"><kbd data-code="KeyJ">J</kbd><span><span id="serveKey">发球 / </span>高远球<b>起跳后扣杀</b></span></div>
     <div class="control"><kbd data-code="KeyK">K</kbd><span>地面 / 空中吊球<b>接杀时挡网</b></span></div>
-    <div class="control"><kbd data-code="KeyL">L</kbd><span><span id="skillTrigger">充满后开大</span><b id="skillKey">角色奥义</b></span></div>
+    <div class="control"><kbd data-code="KeyL">L</kbd><span><span id="skillTrigger">天威满后开雷场</span><b id="skillKey">角色奥义</b></span></div>
     <div class="control" id="practiceKey"><kbd data-code="Space">空格</kbd><span>暂停 / 继续</span></div>
   </aside>
 </main>
