@@ -175,7 +175,7 @@ test('the same smash rewards a timed block and gives a safer deep option on both
       assert.equal(m.ball.defence,shot)
       assert.equal(m.ball.quality,quality)
       assert.equal(m.ball.drop,shot==='drop' && quality!=='weak')
-      assert.equal(p.rage,quality==='perfect'?12:6)
+      assert.equal(p.rage,quality==='perfect'?11:5)
       land(m)
       assert.ok(Math.abs((m.ball.x-NET)*p.facing-depth)<1)
     }
@@ -217,7 +217,7 @@ test('precision narrows with power and even a timed block pops up against the ca
       if(kind==='engineer' && k.rally===3){
         assert.equal(k.ball.quality,'weak')
         assert.equal(k.ball.drop,false)
-        assert.equal(k.players[0].rage,6)
+        assert.equal(k.players[0].rage,5)
         if(at===42)assert.equal(j.ball.quality,'placed')
       }
       if(k.rally===3 && k.ball.quality==='perfect')count++

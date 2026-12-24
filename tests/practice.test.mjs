@@ -132,18 +132,36 @@ test('hitting the net or sending a return long breaks the streak',()=>{
   }
 })
 
+test('ordinary returns draw on the seventh feed and charge the cannon on the fifteenth',()=>{
+  for(const [hero,amount,limit] of [['magician',5,7],['engineer',7,15]]){
+    const m=new Practice([hero,'storm'],{feed:'clear',speed:'normal'})
+    const p=m.players[0]
+    for(let i=1;i<=limit;i++){
+      serve(m)
+      until(m,()=>m.ball.ticks===152)
+      m.step([{dir:0,shot:'clear'},empty()])
+      assert.equal(m.last,0)
+      assert.equal(p.rage,Math.min(100,i*amount))
+      assert.equal(p.hand.length,hero==='magician'&&i===limit?1:0)
+      finish(m)
+    }
+  }
+})
+
 test('feeds build meter, only active heroes cast during reload and the machine cannot return a cannon',()=>{
   for(const hero of ['storm','magician','engineer']){
     const m=new Practice([hero,'storm'],{feed:'clear',speed:'normal'})
     const p=m.players[0]
-    for(let i=1;i<=10;i++){
+    const gain={storm:10,magician:9,engineer:11}[hero]
+    const count=Math.ceil(100/gain)
+    for(let i=1;i<=count;i++){
       serve(m)
       until(m,()=>m.ball.ticks===85)
       m.step([{dir:0,jump:true},empty()])
       until(m,()=>m.ball.ticks===127)
       m.step([{dir:0,shot:'clear'},empty()])
       finish(m)
-      assert.equal(p.rage,i*10)
+      assert.equal(p.rage,Math.min(i*gain,100))
       assert.equal(m.players[1].rage,0)
     }
     m.step([{dir:0,ultimate:true},empty()])
@@ -165,7 +183,7 @@ test('feeds build meter, only active heroes cast during reload and the machine c
         assert.equal(p.pursuit,false)
         assert.equal(m.ball.followUp,false)
         assert.equal(p.cutIn,0)
-        assert.equal(p.rage,i*10)
+        assert.equal(p.rage,i*gain)
       }else if(hero==='storm'){
         assert.equal(m.ball.judgment,i===1)
         assert.equal(m.zones[0].radius,i===1?44:32)
@@ -177,6 +195,6 @@ test('feeds build meter, only active heroes cast during reload and the machine c
       }
       finish(m)
     }
-    assert.equal(m.good,12)
+    assert.equal(m.good,count+2)
   }
 })

@@ -62,7 +62,7 @@ for(const shot of ['clear','drop'])test('ground '+shot+' triggers one automatic 
     assert.equal(m.ball.blackGold,black)
     assert.equal(p.cutIn,black?CUT_IN_TICKS:0)
     assert.equal(p.hand.length,2)
-    assert.equal(p.rage,73)
+    assert.equal(p.rage,72)
     assert.equal(m.rally,4)
     assert.equal(m.ball.smash,false)
     const start=p.x
@@ -86,7 +86,7 @@ for(const shot of ['clear','drop'])test('ground '+shot+' triggers one automatic 
     assert.ok(Math.hypot(pose.x,pose.y)<1)
     assert.equal(p.recovery,0)
     assert.equal(m.rally,4)
-    assert.equal(p.rage,73)
+    assert.equal(p.rage,72)
     assert.equal(m.ball.quality,'normal')
     assert.equal(m.ball.smash,true)
     assert.ok(Math.abs(m.ball.y-RELAY_Y)<1e-6)
@@ -128,7 +128,7 @@ test('the last joker survives cannon recoil without erasing slow or spending twi
     m.step(idle)
     if(i===WARP_TICK-1)assert.ok(p.x<origin)
   }
-  assert.deepEqual([p.hand,p.rage,p.knock,p.slow,m.rally],['',6,0,SLOW-RELAY_TICKS,4])
+  assert.deepEqual([p.hand,p.rage,p.knock,p.slow,m.rally],['',5,0,SLOW-RELAY_TICKS,4])
   assert.ok(Math.abs(m.ball.x-p.x-WARP_REACH.ahead)<1e-6)
   assert.deepEqual(m.events,['smash'])
 })

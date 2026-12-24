@@ -71,7 +71,7 @@ footer{border-top:1px solid #2d3951;padding-top:15px;color:#a4b5cd;font-size:14p
   </div>
   <input type="range" min="-60" max="60" step="1" value="38" id="position">
   <p id="result" aria-live="polite"></p>
-  <footer>满天威按 L 开启 8 秒雷场，每次开启只奖励一拍。中雷后磁化 5 秒，首次反向移动的前 0.3 秒减速 60%。仍可起跳、挥拍和接杀。</footer>
+  <footer>满天威按 L 开启 8 秒雷场，每次开启只奖励一拍。中雷立即减速 10%，最多 3 层。每次中雷刷新 3 秒。仍可起跳、挥拍和接杀。</footer>
 </main>
 <script>
 const grid = document.querySelector('.grid')
@@ -108,7 +108,7 @@ function setPosition(x) {
   for (const {radius,panel} of zones) {
     const hit = d <= radius
     panel.classList.toggle('hit',hit)
-    panel.querySelector('output').value = hit ? '命中 · 磁化' : '已避开'
+    panel.querySelector('output').value = hit ? '命中 · 减速一层' : '已避开'
   }
   document.querySelector('#result').textContent = d <= zones[0].radius ? '两个雷圈都会命中。站在边界线上也算命中。' :
     d <= zones[1].radius ? '避开了普通落雷，但仍在高光雷圈内。再向外移动 ' + (zones[1].radius + 1 - d) + ' 个整单位即可脱离。' :

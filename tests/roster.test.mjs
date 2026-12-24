@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Match, empty, WARNING, RADIUS, CUT_IN_TICKS, REAL_STEP, RUN_SPEED, STEP } from '../core/match.ts'
-import { FIELD, MAGNET, TURN, JUDGMENT_RADIUS } from '../characters/storm/skill.ts'
+import { FIELD, SHOCK_TICKS, JUDGMENT_RADIUS } from '../characters/storm/skill.ts'
 import {smashSample} from '../core/smash.ts'
 import { OnlineMatch } from '../network/online.ts'
 import { Partner } from '../core/partner.ts'
@@ -162,67 +162,58 @@ test('both radii include the edge, fixed warnings survive natural expiry, even a
     m.zones[0].radius=radius
     p.x=m.zones[0].x+offset
     for(let n=1;n<WARNING;n++)m.step(idle)
-    assert.equal(p.magnet,0)
+    assert.equal(p.shockTicks,0)
     m.step([{dir:0,jump:true},empty()])
     const inside=Math.abs(offset)<=radius
     assert.ok(m.events.includes(inside?'shock':'strike'))
-    assert.equal(p.magnet,inside?MAGNET:0)
+    assert.equal(p.shockTicks,inside?SHOCK_TICKS:0)
     assert.ok(p.height>0)
     assert.equal(p.stun,0)
   }
 })
 
-test('lightning permits a buffered precise block and penalizes only the first reversal',()=>{
+test('a lightning hit still permits a buffered precise block',()=>{
   const m=new Match(0,lineup),p=m.players[0]
   m.phase='play'
   m.last=1
   Object.assign(p,{buffer:.2,swing:.25,shot:'drop'})
   Object.assign(m.ball,{smash:true,quality:'perfect',x:p.x+14,y:175,drag:1})
-  const strike=()=>m.zones.push({id:m.rally,target:0,x:p.x,left:1,radius:32})
-  strike()
+  m.zones.push({id:m.rally,target:0,x:p.x,left:1,radius:RADIUS})
   m.step(idle)
   assert.equal(m.last,0)
   assert.equal(m.ball.quality,'perfect')
-  assert.equal(p.magnet,MAGNET)
-  function move(dir,factor){
-    const x=p.x
-    m.step([{dir},empty()])
-    assert.ok(Math.abs(p.x-x-dir*RUN_SPEED*STEP*factor)<1e-8)
-  }
-  move(1,1)
-  move(0,1)
-  strike()
-  move(1,1)
-  assert.equal(p.magnet,MAGNET)
-  move(-1,.4)
-  assert.equal(p.magnet,0)
-  assert.equal(p.turnSlow,TURN)
-  for(let t=1;t<TURN;t++)move(-1,.4)
-  move(1,1)
-  move(-1,1)
+  assert.equal(p.shockStacks,1)
 })
 
-test('magnet permits a late reversal through the last tick of five seconds only',()=>{
-  const duration=Math.round(5/REAL_STEP)
-  const penalty=Math.round(.30/REAL_STEP)
-  for(const expired of [false,true]){
-    const m=new Match(0,lineup),p=m.players[0]
+test('lightning slows movement immediately in either direction, caps at 30% and refreshes for three seconds',()=>{
+  assert.equal(SHOCK_TICKS,Math.round(3/REAL_STEP))
+  for(const hero of ['storm','engineer','magician']){
+    const m=new Match(0,[hero,'storm']),p=m.players[0]
     m.phase='play'
     Object.assign(m.ball,{x:320,y:140,drag:1})
-    m.zones.push({id:1,target:0,x:p.x,left:1,radius:RADIUS})
-    m.step([{dir:1},empty()])
-    for(let tick=1;tick<duration-1+Number(expired);tick++)m.step(idle)
-    const start=p.x
-    for(let i=0;i<penalty;i++){
-      m.step([{dir:-1,jump:i===0},empty()])
-      assert.equal(p.turnSlow,expired?0:penalty-i)
-      assert.ok(p.height>0)
+    function move(dir,factor,jump=false){
+      const x=p.x
+      m.step([{dir,jump},empty()])
+      assert.ok(Math.abs(p.x-x-dir*RUN_SPEED*STEP*factor)<1e-8)
     }
-    const travel=penalty*RUN_SPEED*STEP*(expired?1:.4)
-    assert.ok(Math.abs(start-p.x-travel)<1e-8)
-    assert.equal(p.magnet,0)
-    m.step(idle)
-    assert.equal(p.turnSlow,0)
+    for(const [id,stacks] of [1,2,3,3].entries()){
+      m.zones.push({id,target:0,x:p.x,left:1,radius:id%2?JUDGMENT_RADIUS:RADIUS})
+      const factor=[1,.9,.8,.7][stacks]
+      move(1,factor,id===0)
+      assert.ok(p.height>0)
+      assert.deepEqual([p.shockStacks,p.shockTicks],[stacks,SHOCK_TICKS])
+      move(1,factor)
+      move(-1,factor)
+      move(0,factor)
+    }
+    m.zones.push({id:4,target:0,x:p.x+RADIUS+1,left:1,radius:RADIUS})
+    move(-1,.7)
+    assert.equal(p.shockTicks,SHOCK_TICKS-4)
+    for(let i=5;i<SHOCK_TICKS-1;i++)m.step(idle)
+    move(1,.7)
+    assert.equal(p.shockTicks,1)
+    move(-1,1)
+    assert.deepEqual([p.shockStacks,p.shockTicks],[0,0])
   }
 })
 
@@ -230,7 +221,7 @@ test('point clears active fields, remaining threats and spent meter',()=>{
   const m=reply(1,'drop')
   for(let n=0;n<400&&m.phase!=='ready';n++)m.step(idle)
   assert.equal(m.phase,'ready')
-  for(const p of m.players)assert.deepEqual([p.rage,p.field,p.judgmentReady,p.magnet,p.turnSlow],[0,0,false,0,0])
+  for(const p of m.players)assert.deepEqual([p.rage,p.field,p.judgmentReady,p.shockTicks,p.shockStacks],[0,0,false,0,0])
   assert.deepEqual(m.zones,[])
   assert.equal(m.ball.skill,null)
   assert.deepEqual(m.players.map(p=>p.hero),lineup)
@@ -245,7 +236,7 @@ test('the practice partner opens a field and strikes on its first return',()=>{
   assert.equal(m.zones.length,1)
 })
 
-test('delayed guest ultimate+drop replays once and converges, including lightning and magnetization',()=>{
+test('delayed guest ultimate+drop replays once and converges, including lightning and its movement penalty',()=>{
   const queue=[]
   let tick=0
   const send=pkt=>queue.push({at:tick+5,pkt:structuredClone(pkt)})
@@ -270,7 +261,10 @@ test('delayed guest ultimate+drop replays once and converges, including lightnin
     for(const peer of [host,guest]){
       assert.ok(peer.state.zones.length<=1)
       if(peer.state.zones.length)positions.add(peer.state.zones[0].x)
-      if(peer.state.players[0].magnet)seen.add(peer.side)
+      if(peer.state.players[0].shockTicks){
+        assert.equal(peer.state.players[0].shockStacks,1)
+        seen.add(peer.side)
+      }
     }
   }
   assert.equal(seen.size,2)
@@ -279,6 +273,27 @@ test('delayed guest ultimate+drop replays once and converges, including lightnin
   assert.deepEqual(guest.state.players,host.state.players)
   assert.equal(guest.state.players[1].field,0)
   assert.equal(host.state.players[1].rage,0)
+})
+
+test('a replayed full slow persists on the guest and invalid stack counts or timers are ignored',()=>{
+  const src=new OnlineMatch(0,0,()=>{},lineup,1)
+  const guest=new OnlineMatch(1,0,()=>{},lineup,1)
+  src.state.phase='play'
+  Object.assign(src.state.ball,{x:320,y:140,drag:1})
+  const packet=(tick,shockStacks,shockTicks)=>{
+    const state=structuredClone(src.state)
+    Object.assign(state.players[1],{shockStacks,shockTicks})
+    return {type:'state',game:0,tick,ack:0,state}
+  }
+  guest.receive(packet(1,3,SHOCK_TICKS))
+  guest.step(empty())
+  assert.equal(guest.state.players[1].shockStacks,3)
+  let tick=2
+  for(const [count,time] of [[4,1],[1,0],[0,5],[2,SHOCK_TICKS+1],[-1,5],[1.5,5]]){
+    guest.receive(packet(tick++,count,time))
+    guest.step(empty())
+    assert.equal(guest.state.players[1].shockStacks,3)
+  }
 })
 
 test('a field leaves flight, movement, cooldowns and lightning on their original timeline',()=>{
@@ -347,7 +362,7 @@ test('the defender can return a perfect smash before the wide lightning reaches 
   for(let i=0;i<WARNING;i++)m.step([i===47?hit:empty(),empty()])
   assert.equal(m.rally,3)
   assert.equal(m.last,0)
-  assert.equal(m.players[0].magnet,MAGNET)
+  assert.equal(m.players[0].shockTicks,SHOCK_TICKS)
   assert.equal(m.ball.judgment,false)
   assert.equal(m.zones[0].hit,true)
 })

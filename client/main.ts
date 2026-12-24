@@ -6,8 +6,9 @@ import './style.css'
 import './selection.css'
 import {Court,DETAIL} from './game'
 import {prepareHighlight} from './ultimate'
-import {FIELD} from '../characters/storm/skill'
-import {rallyBoost,OVERDRIVE,REAL_STEP} from '../core/match'
+import {createMeter,meterState} from './meters'
+import './meters.css'
+import {rallyBoost,OVERDRIVE} from '../core/match'
 import {relayBonus} from '../characters/magician/cards'
 import {type Level} from '../core/partner'
 import {heroes,type Hero} from '../characters/registry'
@@ -405,6 +406,8 @@ el('#full').onclick=async()=>{
   else try{await document.documentElement.requestFullscreen()}catch{expand(true)}
 }
 document.addEventListener('fullscreenchange',()=>expand(!!document.fullscreenElement))
+const meters=el('#meters')
+const updateMeter=Array.from(meters.querySelectorAll<HTMLElement>(':scope > div'),createMeter)
 court.report=()=>{
   if(court.atMenu)return
   const m=court.match
@@ -419,39 +422,15 @@ court.report=()=>{
   const relay=(b.blackGold?'压轴演出':'幻牌瞬杀')+(b.smash?' · 球速 +'+relayBonus(b.blackGold)+'%':' · 挑起')
   const feedback=b.relay?relay:b.followUp?'火力全开 · 球速 +'+OVERDRIVE.followBonus+'%':b.judgment?'神罚降临 · 球速 +20%':b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
   contact.style.borderColor=b.blackGold?'#ffcf51':skill?.color??''
-  const meters=el('#meters')
   const practice=court.practice,stats=el('#practiceStats')
   stats.hidden=!practice
   meters.hidden=dialog==='room'
   court.orderedPlayers.forEach((p,i)=>{
     if(practice&&i)return
-    const bar=meters.children[i] as HTMLElement
-    const key=court.online?(p.side===court.online.side?'L':'好友'):i===1&&court.partner?'电脑':names[i][5]
-    const hero=heroes[p.hero??'storm']
-    const emperor=p.hero==='storm'
-    const hidden=key==='好友'||key==='电脑'
-    const card=p.hand[0]==='B'?'黑金王牌':p.hand[0]==='J'?'王牌':'幻影'
-    const trigger=p.hand[0]==='N'?'自动':names[court.online?0:i].slice(3,5).join('/')
-    const hand=hidden?'手牌 × '+p.hand.length:trigger+' · '+card+'  '+p.hand.length+'/3'
-    const trio=bar.querySelector('small')!
-    trio.hidden=hidden||p.hero!=='magician'
-    if(!trio.hidden){
-      const black=p.hand.includes('B')
-      trio.classList.toggle('merged',black&&!p.jokers)
-      trio.setAttribute('aria-label',(black?'持有黑金王牌，':'')+'王牌累计 '+p.jokers+'/3')
-      for(let j=0;j<3;j++)trio.children[j].classList.toggle('lit',j<p.jokers)
-    }
-    bar.dataset.side=String(p.side)
-    bar.dataset.hero=p.hero??''
-    bar.className=(p.field||p.hand?'active':p.rage===100?'ready':'')+
-      (emperor?' emperor':'')+(p.judgmentReady?' primed':'')+(p.stun?' stun':p.slow?' slow':'')
-    bar.style.setProperty('--amount',(p.field?p.field*100/FIELD:p.rage)+'%')
+    const remote=court.online?p.side!==court.online.side:i===1&&!!court.partner
+    const keys=remote?null:names[court.online?0:i]
+    updateMeter[i](meterState(p,keys,!!practice||m.phase==='play'))
     if(!i)showSkillKey(p.hero??'storm')
-    bar.children[0].textContent=(practice?'':(p.side+1)+'P ')+hero.name
-    const ready=p.hero==='engineer'?'重炮就绪':emperor&&!practice&&m.phase!=='play'?'天威已满':key.length===1?'按 '+key+' 开大':emperor?'天威已满':'充能已满'
-    bar.children[1].textContent=p.stun?'眩晕 · 无法行动':p.pursuit?'追击 · 完美扣杀':p.knock?'击退':p.slow?'减速 · '+OVERDRIVE.slowPercent+'%':
-      p.field?(p.judgmentReady?'◆ ':'')+'雷场 '+(Math.ceil(p.field*REAL_STEP*10)/10).toFixed(1)+'s':
-      p.hand?hand:p.rage===100?ready:(emperor?'天威 ':'充能 ')+p.rage
   })
   if(practice){
     const {total,good,streak,record,result,feed}=practice

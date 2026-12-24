@@ -1,0 +1,49 @@
+#meters{position:absolute;inset:3.8% 3.3% auto;display:flex;justify-content:space-between;pointer-events:none}
+#meters>div{width:27%}
+#meters svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 3px 2px #000b)}
+#meters text{font-style:italic;font-weight:850;paint-order:stroke;stroke:#080e21;stroke-width:1.75px;font-variant-numeric:tabular-nums}
+#meters .impaired .meterLabel{fill:#fff19b;stroke:#a32c0d;stroke-width:3.5px}
+#meters .coilPulse,#meters .coilContact,#meters .coilRelease{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  #meters [data-hero=engineer][data-mode=ready]{--pulse-period:1.8s}
+  #meters .coilPulse{animation:hud-coil var(--pulse-period) linear infinite}
+  #meters .coilContact{animation:hud-contact var(--pulse-period) ease-out infinite}
+  #meters .coilRelease{animation:hud-release var(--pulse-period) ease-out infinite}
+  @keyframes hud-coil{
+    0%{transform:translateX(25px);opacity:0}
+    5%,25%{opacity:1}
+    34%,100%{transform:translateX(310px);opacity:0}
+  }
+  @keyframes hud-contact{0%,23%,39%,100%{opacity:0}27%{opacity:1}}
+  @keyframes hud-release{0%,27%,48%,100%{opacity:0}31%{opacity:1}}
+  #meters .arc{stroke-dasharray:34 46 4 28;animation:hud-zap 1.2s linear infinite}
+  #meters .surge{stroke-dasharray:26 12 5 7;animation:hud-zap 1.7s linear infinite,hud-light 2s ease-in-out infinite}
+  #meters .glint,#meters .rotor,#meters .flip,#meters .press{transform-box:fill-box;transform-origin:center}
+  #meters .glint{animation:hud-star 2s ease-in-out infinite}
+  #meters .power{animation:hud-light 1.65s ease-in-out infinite}
+  #meters .rotor{animation:hud-turn 10s linear infinite}
+  #meters .press{animation:hud-slam .52s cubic-bezier(.19,1,.48,1)}
+  #meters .vent,#meters .dust{animation:hud-exhaust 2.3s ease-out infinite}
+  #meters .glide{animation:hud-glide 3s ease-out infinite}
+  #meters .flip{animation:hud-flip .66s cubic-bezier(.3,.55,.25,1)}
+  #meters .dust{animation-name:hud-float}
+  @keyframes hud-zap{to{stroke-dashoffset:-224}}
+  @keyframes hud-star{0%,100%{transform:rotate(0) scale(.66);opacity:.6}50%{transform:rotate(90deg) scale(1.15);opacity:1}}
+  @keyframes hud-light{0%,100%{opacity:.5}50%{opacity:1}}
+  @keyframes hud-turn{to{transform:rotate(360deg)}}
+  @keyframes hud-slam{0%{transform:translateX(-5px)}45%{transform:translateX(0)}60%{transform:translateX(-1px)}100%{transform:translateX(0)}}
+  @keyframes hud-exhaust{0%,10%{opacity:0;transform:translate(-4px,-2px)}17%{opacity:1}37%,100%{opacity:0;transform:translate(12px,3px)}}
+  @keyframes hud-glide{0%{transform:translateX(0)}55%,100%{transform:translateX(240px)}}
+  @keyframes hud-flip{0%{transform:scaleX(.04) translateY(9px)}80%{transform:scaleX(1.05)}100%{transform:scaleX(1)}}
+  @keyframes hud-float{0%,100%{opacity:0;transform:translateY(5px)}50%{opacity:1}90%{opacity:0;transform:translateY(-10px)}}
+
+  #meters .strike,#meters .grip,#meters .silk,#meters .quill{transform-box:fill-box;transform-origin:center}
+  #meters .strike{animation:hud-drum .56s ease-out}
+  #meters .grip{transform-origin:75% 20%;animation:hud-clamp .5s ease-out}
+  #meters .quill{transform-origin:95% 90%;animation:hud-billow 3.5s ease-in-out infinite}
+  #meters .silk{transform-origin:20% 35%;animation:hud-wave 3.5s ease-in-out infinite}
+  @keyframes hud-drum{0%,60%,100%{transform:scale(1)}25%{transform:scale(.87)}42%{transform:scale(1.06)}}
+  @keyframes hud-clamp{from{transform:translateY(-6px) rotate(10deg)}65%{transform:translateY(1px)}to{transform:translateY(0)}}
+  @keyframes hud-wave{0%,100%{transform:scaleY(.91) skewX(0)}50%{transform:scaleY(1.18) skewX(8deg)}}
+  @keyframes hud-billow{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg)}}
+}
