@@ -2,20 +2,48 @@ import {FLOOR,CUT_IN_TICKS,REAL_STEP,type Match,type Player} from '../core/match
 import judgmentUrl from '../characters/storm/assets/highlights/judgment.png'
 import overdriveUrl from '../characters/engineer/assets/highlights/overdrive.png'
 import {heroes,type Hero} from '../characters/registry'
-import type {Ctx} from './pixels'
+import {surface,type Ctx} from './pixels'
 import type {Perspective} from './perspective'
 import {presentation} from '../characters/presentation'
 import {mix} from '../characters/common/jump'
 
 const illustrations={
-  storm:{image:new Image(),url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT',name:'神罚降临'},
-  engineer:{image:new Image(),url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE',name:'火力全开'}
+  storm:{url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT',name:'神罚降临'},
+  engineer:{url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE',name:'火力全开'}
 }
-export function prepareHighlight(hero:Hero){
-  // Never block joining a room if the optional illustration is unavailable.
-  if(hero==='magician')return
-  const {image,url}=illustrations[hero]
-  if(!image.src||image.complete&&!image.naturalWidth)image.src=url
+const images:Partial<Record<Hero,HTMLImageElement>>={}
+const prepared=new Map<Hero,Promise<void>>()
+type Caster=Pick<Player,'side'|'x'|'height'|'facing'>
+
+// Decode alone doesn't warm the scaled image, glyphs or shadow passes.
+// Exercise the same drawing path offscreen without firing a match event.
+async function warmHighlight(hero:Hero,detail:number){
+  let image:HTMLImageElement|undefined
+  if(hero!=='magician'){
+    image=new Image()
+    image.decoding='async'
+    image.src=illustrations[hero].url
+    try{await image.decode()}catch{image=undefined}
+  }
+  const c=surface(364*detail,192*detail)
+  c.scale(detail,detail)
+  const p:Caster={side:0,facing:1,x:110,height:55}
+  awaken(c,p,hero,.4)
+  portrait(c,hero,p,0,.4,image)
+  // Snapshot to submit deferred canvas commands without a synchronous pixel read.
+  if(typeof createImageBitmap==='function'){
+    try{(await createImageBitmap(c.canvas)).close()}catch{/* Optional warm-up. */}
+  }
+  if(image)images[hero]=image
+  else if(hero!=='magician')prepared.delete(hero) // Retry on the next selection.
+}
+
+export function prepareHighlight(hero:Hero,detail:number){
+  const pending=prepared.get(hero)
+  if(pending)return pending
+  const job=warmHighlight(hero,detail).catch(()=>{prepared.delete(hero)})
+  prepared.set(hero,job)
+  return job
 }
 
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
@@ -33,11 +61,10 @@ function progress(ticks:number){
 
 // Positive local X always points into the court. Flip the lettering back
 // separately so both players read correctly in the guest's mirrored view.
-function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
+function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=images[hero]){
   const judgment=hero==='storm'
   const special=hero==='magician'?null:illustrations[hero]
-  const dedicated=special&&special.image.complete&&special.image.naturalWidth>0
-  const art=dedicated?special.image:document.getElementById(hero+'Art') as HTMLImageElement
+  const art=dedicated??document.getElementById(hero+'Art') as HTMLImageElement
   const {x,y,zoom,title,ink}=heroes[hero].portrait
   const accent=judgment?'#ffda7a':heroes[hero].color
   // Scale the frame and portrait together. Jumping only moves the strip up.
@@ -66,7 +93,7 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
     const width=span*(1-.07*t)
     c.translate(eye-32*(1-enter),0)
     c.imageSmoothingEnabled=true
-    if(dedicated){
+    if(dedicated&&special){
       c.drawImage(art,-width*special.x,-width*special.y/3,width,width/3)
     }else{
       const k=zoom*width/fullSpan
@@ -127,7 +154,7 @@ function portrait(c:Ctx,hero:Hero,p:Player,shared:number,t:number){
   return eye
 }
 
-function awaken(c:Ctx,p:Player,hero:Hero,t:number){
+function awaken(c:Ctx,p:Caster,hero:Hero,t:number){
   const color=heroes[hero].color
   const pulse=Math.sin(t*Math.PI)
   c.save()

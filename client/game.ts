@@ -16,7 +16,7 @@ import {flightTrail,RemoteMotion,renderBall} from './flight'
 import {drawIllusions} from '../characters/magician/effects'
 import {drawJudgment} from '../characters/storm/lightning'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
-import {cutIn,dimArena,prepareHighlight} from './ultimate'
+import {cutIn,dimArena} from './ultimate'
 import type {Hero,Lineup} from '../characters/registry'
 import {drawLaunchRing,drawSonicBoom} from './sonicBoom'
 import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
@@ -109,7 +109,6 @@ export class Court extends Phaser.Scene {
   restart(first:Side, level: Level | null = this.partner?.level ?? null,practice?:Settings){
     this.partner = level ? new Partner(level) : null
     this.match=this.online?.state ?? (practice?new Practice(this.lineup,practice):new Match(first,this.lineup))
-    for(const p of this.match.players)if(p.hero&&(!practice||p.side===0))prepareHighlight(p.hero)
     if(this.practice)this.barrelY=this.practice.profile.y
     if(!this.online&&this.fullRage){
       this.match.players[0].rage=100

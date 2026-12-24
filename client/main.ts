@@ -5,6 +5,7 @@ import Phaser from 'phaser'
 import './style.css'
 import './selection.css'
 import {Court,DETAIL} from './game'
+import {prepareHighlight} from './ultimate'
 import {FIELD} from '../characters/storm/skill'
 import {rallyBoost,OVERDRIVE,REAL_STEP} from '../core/match'
 import {type Level} from '../core/partner'
@@ -183,6 +184,8 @@ function matchAssets(){
   return downloads??=new Downloads()
 }
 function prepareMatch(lineup:Hero[],ready:()=>void){
+  // Overlap optional artwork with the action sheets. Never gate room readiness.
+  for(const hero of lineup)void prepareHighlight(hero,DETAIL)
   matchAssets().fighters(lineup,()=>selection.afterReveal(ready))
 }
 const selection=new Selection(([one,two],full)=>{
