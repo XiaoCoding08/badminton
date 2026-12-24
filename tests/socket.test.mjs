@@ -68,6 +68,26 @@ test('two clients pair, pick, exchange ping, input and authoritative state, rema
   await wait(()=>g.error)
   assert.match(g.error,/好友已离开/)
 })
+test('relay echoes stay separate from peer pongs, expire and never enter the match',async t=>{
+  const {player}=await setup(t)
+  const h=player()
+  await wait(()=>h.pin)
+  const g=player(h.pin)
+  for(const p of [h,g]){
+    await wait(()=>p.link.diagnostics().remote!==undefined)
+    const data=p.link.diagnostics()
+    assert.ok(data.local>=0&&data.remote>=0&&data.bytes>0)
+    assert.equal(data.snapshots,0)
+    assert.equal(p.link.diagnostics(performance.now()+3100).local,undefined)
+    assert.equal(p.link.diagnostics(performance.now()+3100).remote,undefined)
+    assert.deepEqual(p.messages,[])
+    assert.ok(p.stats.length>=1)
+  }
+  const match=new OnlineMatch(0,0,(packet,reliable)=>h.link.send(packet,reliable))
+  for(let i=0;i<8;i++)match.step({dir:0})
+  await wait(()=>g.link.diagnostics().snapshots===2)
+  assert.equal(h.link.diagnostics().snapshots,2)
+})
 test('expired and nonexistent rooms are rejected',async t=>{
   const {player}=await setup(t,80)
   const h=player()

@@ -224,3 +224,35 @@ main:not(.home) #titleScreen,main:not(.home) .menuIcon,.home nav svg:not(.menuIc
 #loading{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%) skewX(-8deg);padding:1.5cqh 4cqh;color:var(--ink);background:var(--gold);font-size:3.5cqh;white-space:nowrap;font-weight:900;border:.45cqh solid var(--ink);box-shadow:0 .6cqh var(--ink)}
 #loading:not([hidden]) ~ #modes{visibility:hidden}
 #loading button{padding:.4cqh 1.5cqh;margin-left:1.6cqh;font-size:3cqh}
+
+/* Swap the keyboard guide for telemetry without covering the court. */
+#latency{border:0;box-shadow:none}
+#latency::after{content:"N";display:inline-block;color:var(--gold);border:1px solid #ffffff69;border-radius:.26em;padding:0 .28em;margin-left:.6em}
+#latency:hover,#latency[aria-expanded=true]{background:#07142c}
+#latency[aria-expanded=true]::after{background:var(--gold);color:var(--ink)}
+#networkPanel:not([hidden])+aside{display:none}
+#networkPanel{
+  display:grid;grid-template-columns:1fr 1.31fr 1fr 1.05fr 1.15fr auto;align-items:center;
+  gap:1.2cqw;min-height:6.7cqw;margin-top:2.2cqw;padding:.75cqw 1.2cqw;
+  background:#14223d;color:#c3d3e7;border:.3cqw solid #0c162b;border-radius:1cqw;
+  box-shadow:0 .35cqw var(--ink),0 .65cqw #e8d8bb;white-space:nowrap;font-size:1.18cqw
+}
+#networkPanel dl{margin:0;padding-left:1.2cqw;border-left:1px solid #465671;display:grid;grid-template-columns:auto 1fr;gap:.64cqw .4cqw;align-items:center}
+#networkPanel dd{margin:0;text-align:right;color:white;font:bold 1.24cqw ui-monospace,monospace;letter-spacing:-.05em}
+#networkPanel dl:first-of-type dd{color:#79f4d1}
+#networkPanel button{width:2.35cqw;height:2.35cqw;box-shadow:none;background:#273956;border:1px solid #526580;color:white;font-size:1.75cqw;line-height:1}
+#networkPanel button:hover{color:var(--gold)}
+.netTrend div{display:flex;align-items:baseline;justify-content:space-between;gap:.6cqw;color:var(--gold);font-size:1.32cqw;font-weight:900}
+.netTrend strong{color:#deeaff;font-size:1.05cqw}
+.netTrend svg{display:block;width:100%;height:2.2cqw;margin-top:.25cqw;fill:none;stroke:#374c68}
+.netTrend polyline{stroke:#79f4d1;stroke-width:1.7;stroke-linejoin:round}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+  #networkPanel{grid-template-columns:1.5fr 1fr 1fr auto;gap:1.1cqw 1.6cqw;font-size:2cqw;padding:1.6cqw}
+  #networkPanel dd{font-size:2cqw}
+  #networkPanel button{grid-area:1/4/3/5;width:4cqw;height:4cqw;font-size:3cqw}
+  .netTrend{grid-row:1/3}
+  .netTrend div{font-size:2.35cqw}
+  .netTrend strong{font-size:1.9cqw}
+  .netTrend svg{height:5.5cqw}
+  #latency{font-size:1.8cqw}
+}

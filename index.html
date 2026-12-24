@@ -77,7 +77,7 @@
       <div><strong></strong><span></span><i></i></div>
       <div><strong></strong><span></span><i></i></div>
     </div>
-    <div id="latency" hidden></div>
+    <button id="latency" hidden title="联机诊断 (N)" aria-keyshortcuts="N" aria-controls="networkPanel" aria-expanded="false"></button>
     <section id="titleScreen" aria-label="羽球对决 主菜单">
       <img id="poster" src="/assets/shuttle-duel.webp" alt="羽球对决" draggable="false" fetchpriority="high">
       <div id="loading" role="status">正在加载封面…</div>
@@ -192,6 +192,31 @@
         <div><button id="cancel">继续比赛</button><button id="action">再来一局</button></div>
       </div>
     </div>
+  </section>
+  <section id="networkPanel" hidden aria-label="联机性能诊断">
+    <div class="netTrend" title="双方往返延迟，最近 60 次采样，纵轴自动缩放">
+      <div>联机诊断 <strong></strong></div>
+      <svg viewBox="0 0 120 24" preserveAspectRatio="none" aria-label="双方往返延迟走势">
+        <path d="M0 4H120M0 13H120M0 22H120"/><polyline/>
+      </svg>
+    </div>
+    <dl>
+      <dt>本机 ↔ 服务器</dt><dd>—</dd>
+      <dt>对手 ↔ 服务器</dt><dd>—</dd>
+    </dl>
+    <dl>
+      <dt title="相邻两次往返延迟之差的绝对值取平均">双方抖动</dt><dd>—</dd>
+      <dt title="最近 60 次双方往返延迟的第 95 百分位">双方 P95</dt><dd>—</dd>
+    </dl>
+    <dl>
+      <dt data-sync>快照发送</dt><dd>—</dd>
+      <dt title="因迟到输入而重算比赛的次数">房主回滚</dt><dd>—</dd>
+    </dl>
+    <dl>
+      <dt title="本机每秒发出的 WebSocket 消息，不含协议头">本机上行</dt><dd>—</dd>
+      <dt title="采样时浏览器中等待发出的字节数">发送队列</dt><dd>—</dd>
+    </dl>
+    <button aria-label="关闭联机诊断" title="返回按键说明 (N)">×</button>
   </section>
   <aside aria-label="对战操作">
     <strong class="guideTitle">

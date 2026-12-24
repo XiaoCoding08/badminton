@@ -1,5 +1,7 @@
 import { OnlineMatch } from '../network/online'
 import {Link,type Message} from '../network/link'
+import {latencyStats} from '../network/diagnostics'
+import {NetworkPanel} from './networkPanel'
 import {isChoice,type Choice,type Lineup} from '../characters/registry'
 import type {Side} from '../core/match'
 
@@ -37,6 +39,7 @@ async function copyText(text:string, field?:HTMLInputElement) {
 }
 
 export class Room {
+  readonly diagnostics=new NetworkPanel()
   private peer?:Link
   private session?:OnlineMatch
   private draft?:{game:number,local?:Choice,remote?:Choice,prepared?:boolean,peerPrepared?:boolean}
@@ -67,7 +70,7 @@ export class Room {
     window.addEventListener('pagehide',()=>this.close())
     summary.onclick=async()=>{
       if(!this.results)return
-      summary.textContent=await copyText(this.results)?'已复制':'复制失败'
+      summary.textContent=await copyText(this.results+'\n'+this.diagnostics.summary())?'已复制':'复制失败'
       setTimeout(()=>summary.textContent='复制数据',1400)
     }
     document.addEventListener('visibilitychange',()=>{
@@ -77,6 +80,8 @@ export class Room {
     })
   }
   close(){
+    this.diagnostics.stop()
+    this.results=''
     this.revision++
     this.medianRtt=0
     this.peer?.close()
@@ -140,23 +145,23 @@ export class Room {
     this.peer.start(this.host?'':pin)
   }
   private stats(samples:number[]){
-
-    const sorted=[...samples].sort((a,b)=>a-b)
-    const n=samples.length, now=samples[n-1]
-    const mean=samples.reduce((sum,x)=>sum+x,0)/n
-    const p95=sorted[Math.ceil(n*.95)-1]
-    if(this.draft)el('#pickMode').textContent=this.peer!.mode+' · '+ms(sorted[Math.floor(n/2)])+' · '+(this.host?'1P':'2P')
-    this.medianRtt=sorted[Math.floor(n/2)]
+    const result=latencyStats(samples)
+    if(!result)return
+    const {now,mean,p95,median,max}=result
+    this.diagnostics.update(samples,result)
+    if(this.draft)el('#pickMode').textContent=this.peer!.mode+' · '+ms(median)+' · '+(this.host?'1P':'2P')
+    this.medianRtt=median
     if(this.session)this.session.rtt=this.medianRtt
     el('#now').textContent=ms(now)
     el('#mean').textContent=ms(mean)
     el('#p95').textContent=ms(p95)
     latency.textContent=this.peer!.mode+' '+ms(now)
     latency.className=now>110?'bad':now>65?'slow':''
-    this.results='羽球对决 · '+this.peer!.mode+' · '+(this.host?'房主':'访客')+' · 最近 '+n+' 次往返延迟，当前 '+ms(now)+'，平均 '+ms(mean)+'，P95 '+ms(p95)+'，最高 '+ms(sorted[n-1])
+    this.results='羽球对决 · '+this.peer!.mode+' · '+(this.host?'房主':'访客')+' · 最近 '+samples.length+' 次往返延迟，当前 '+ms(now)+'，平均 '+ms(mean)+'，P95 '+ms(p95)+'，最高 '+ms(max)
     stats.title=this.results
   }
   private select(game:number){
+    this.diagnostics.stop()
     this.draft={game}
     code.value=paste.value=''
     el('#room').hidden=stats.hidden=latency.hidden=true
@@ -201,6 +206,7 @@ export class Room {
       latency.textContent=link.mode+' 测速中'
     }
     this.session=simulation
+    this.diagnostics.start(link,simulation)
     code.value=paste.value=''
     this.meReady=this.otherReady=false
     el('#room').hidden=true
