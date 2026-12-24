@@ -3,33 +3,64 @@ import assert from 'node:assert/strict'
 import {Match,SLOW,empty,NET,FLOOR,CUT_IN_TICKS} from '../core/match.ts'
 import {Practice} from '../core/practice.ts'
 import {Partner} from '../core/partner.ts'
-import {deal,spend,cardCount,RELAY_TICKS,RELAY_Y,WARP_TICK,WARP_REACH} from '../characters/magician/cards.ts'
+import {deal,spend,DRAW_COST,RELAY_TICKS,RELAY_Y,WARP_TICK,WARP_REACH} from '../characters/magician/cards.ts'
 import {magicianPose} from '../characters/magician/animation.ts'
 
 const pair=['magician','magician']
 const idle=[empty(),empty()]
 const hit={dir:0,shot:'clear'}
 
-test('FIFO keeps partial charge and guarantees a joker after four normal draws',()=>{
+test('each actual draw advances pity and every third joker is black gold',()=>{
   const m=new Match(0,pair,2),p=m.players[0]
   let sequence=''
   for(let i=0;i<500;i++){
-    p.rage=100
+    p.rage=DRAW_COST
     deal(p,m.stormSeed)
-    const hand=p.hand
-    assert.equal(hand.length,3)
-    assert.equal(p.draws,i+3)
+    assert.deepEqual([p.hand.length,p.draws,p.rage],[1,i+1,0])
+    p.rage=i%DRAW_COST
     sequence+=spend(p)
-    assert.equal(p.hand,hand.slice(1))
-    assert.equal(p.rage,67)
+    assert.deepEqual([p.hand,p.rage],['',i%DRAW_COST])
   }
   assert.ok(sequence.includes('NNNNJ')&&!sequence.includes('NNNNN'))
   for(const [i,card] of [...sequence.replaceAll('N','')].entries())assert.equal(card,i%3===2?'B':'J')
-  for(let rage=34;rage<=100;rage++){
-    Object.assign(p,{hand:'N'.repeat(cardCount(rage)),rage})
-    spend(p)
-    assert.equal(p.hand.length,cardCount(p.rage))
-    assert.equal(p.hand.length,cardCount(rage)-1)
+})
+
+test('a full meter never replaces a held card and refills only once on contact',()=>{
+  for(const card of ['N','J','B']){
+    const m=new Match(1,pair,0),p=m.players[0]
+    Object.assign(p,{hand:card,rage:DRAW_COST,misses:4,jokers:card==='B'?0:2,draws:10})
+    for(let i=0;i<5;i++)deal(p,m.stormSeed)
+    assert.deepEqual([p.hand,p.rage,p.draws,p.misses],[card,DRAW_COST,10,4])
+    m.phase='play'
+    m.rally=3
+    Object.assign(m.ball,{x:p.x+10,y:FLOOR-32,drag:1,duration:1})
+    m.step([hit,empty()])
+    assert.equal(m.ball.skill,card==='N'?'magician':null)
+    assert.equal(m.ball.relay,card!=='N')
+    assert.equal(m.ball.blackGold,card==='B')
+    assert.equal(m.events.includes('awaken'),card==='B')
+    const expected=[card==='B'?'J':'B',0,11,0,card==='B'?1:0]
+    const deck=()=>[p.hand,p.rage,p.draws,p.misses,p.jokers]
+    assert.deepEqual(deck(),expected)
+    if(m.ball.relay){
+      for(let i=0;i<RELAY_TICKS;i++)m.step(idle)
+      assert.ok(m.ball.smash)
+      assert.deepEqual(deck(),expected)
+    }
+  }
+})
+
+test('a ground return adds to retained progress and cannot play its own draw',()=>{
+  for(const hand of ['','N'])for(const rage of [12,DRAW_COST-5]){
+    const m=new Match(1,pair,0),p=m.players[0]
+    Object.assign(p,{hand,rage,misses:4})
+    m.phase='play'
+    m.rally=3
+    Object.assign(m.ball,{x:p.x+10,y:FLOOR-32,drag:1,duration:1})
+    m.step([hit,empty()])
+    assert.equal(m.ball.skill,hand?'magician':null)
+    assert.equal(m.ball.relay,false)
+    assert.deepEqual([p.hand,p.rage,p.draws],rage===12?['',17,0]:['J',0,1])
   }
 })
 
@@ -39,11 +70,11 @@ test('airborne contact keeps a joker through the next point',()=>{
   for(let i=0;i<=109;i++)m.step([i===0?hit:empty(),i===109?hit:{dir:0,jump:i===75}])
   assert.equal(m.ball.smash,true)
   assert.equal(m.ball.relay,false)
-  assert.deepEqual([p.hand,p.cutIn],['JJN',0])
+  assert.deepEqual([p.hand,p.cutIn],['J',0])
   for(let i=0;i<300&&m.phase!=='ready';i++)m.step(idle)
   assert.equal(m.phase,'ready')
   const q=m.players[1]
-  assert.deepEqual([q.hand,q.draws,q.misses,q.jokers],['JJN',3,1,2])
+  assert.deepEqual([q.hand,q.draws,q.misses,q.jokers],['J',1,0,1])
 })
 
 for(const shot of ['clear','drop'])test('ground '+shot+' triggers one automatic joker smash on either side',()=>{
@@ -61,8 +92,8 @@ for(const shot of ['clear','drop'])test('ground '+shot+' triggers one automatic 
     assert.equal(m.ball.relay,true)
     assert.equal(m.ball.blackGold,black)
     assert.equal(p.cutIn,black?CUT_IN_TICKS:0)
-    assert.equal(p.hand.length,2)
-    assert.equal(p.rage,72)
+    assert.equal(p.hand.length,0)
+    assert.equal(p.rage,5)
     assert.equal(m.rally,4)
     assert.equal(m.ball.smash,false)
     const start=p.x
@@ -86,7 +117,7 @@ for(const shot of ['clear','drop'])test('ground '+shot+' triggers one automatic 
     assert.ok(Math.hypot(pose.x,pose.y)<1)
     assert.equal(p.recovery,0)
     assert.equal(m.rally,4)
-    assert.equal(p.rage,72)
+    assert.equal(p.rage,5)
     assert.equal(m.ball.quality,'normal')
     assert.equal(m.ball.smash,true)
     assert.ok(Math.abs(m.ball.y-RELAY_Y)<1e-6)
@@ -119,7 +150,7 @@ test('the last joker survives cannon recoil without erasing slow or spending twi
   const m=new Match(1,['magician','engineer'],0),p=m.players[0]
   m.phase='play'
   m.rally=3
-  Object.assign(p,{hand:'J',rage:34})
+  Object.assign(p,{hand:'J',rage:0})
   Object.assign(m.ball,{x:p.x+14,y:FLOOR-38,drag:1,duration:1,skill:'engineer',smash:true})
   m.step([hit,empty()])
   assert.ok(p.knock>0)
@@ -154,22 +185,23 @@ test('practice starts with a joker, including against a smash, and the machine r
   const m=new Practice(pair,{feed:'smash',speed:'normal'})
   const p=m.players[0]
   m.startCharged(p,true)
-  assert.equal(p.hand[0],'J')
+  assert.equal(p.hand,'J')
   for(let t=0;t<600&&!m.total;t++)m.step([m.last===1&&m.ball.ticks===60?hit:empty(),empty()])
-  assert.deepEqual([m.good,m.total,p.hand.length],[1,1,2])
+  assert.deepEqual([m.good,m.total,p.hand.length],[1,1,0])
   for(let t=0;t<200&&m.phase==='ready';t++)m.step(idle)
   assert.equal(m.ball.relay,false)
   assert.equal(m.last,1)
 })
 
-test('three practice jokers keep FIFO order and play the highlight only on the last stroke',()=>{
+test('three successive practice jokers count once each and play the highlight only on the last stroke',()=>{
   const m=new Practice(pair,{feed:'smash',speed:'normal'})
   m.stormSeed=19
   const p=m.players[0]
   m.startCharged(p,true)
-  assert.deepEqual([p.hand,p.jokers,p.cutIn],['JJB',0,0])
+  assert.deepEqual([p.hand,p.jokers,p.cutIn],['J',1,0])
   const cues=[]
   for(let i=0;i<1100&&m.total<3;i++){
+    if(!p.hand&&m.phase==='ready')m.startCharged(p)
     m.step([m.last===1&&m.ball.ticks===57?hit:empty(),empty()])
     if(m.events.includes('smash'))assert.equal(m.ball.blackGold,m.total===2)
     cues.push(...m.events.filter(e=>['awaken','smash','clear'].includes(e)))
@@ -180,29 +212,19 @@ test('three practice jokers keep FIFO order and play the highlight only on the l
   assert.equal(m.ball.blackGold,false)
 })
 
-test('each side counts guaranteed draws separately, even with a black joker still queued',()=>{
+test('guaranteed draws count separately for each side and reset on rematch',()=>{
   const m=new Match(1,pair,0),[p,q]=m.players
-  function guaranteed(player,rage){
-    Object.assign(player,{rage,misses:4})
+  function guaranteed(player){
+    Object.assign(player,{rage:DRAW_COST,misses:4})
     deal(player,m.stormSeed)
   }
-  guaranteed(p,34)
-  guaranteed(q,34)
-  guaranteed(p,67)
-  guaranteed(p,100)
-  assert.deepEqual([p.hand,p.jokers,q.hand,q.jokers],['JJB',0,'J',1])
-  for(const card of 'JJ'){
+  guaranteed(q)
+  for(const card of 'JJBJ'){
+    guaranteed(p)
     assert.equal(spend(p),card)
-    guaranteed(p,100)
+    assert.deepEqual([q.hand,q.jokers,q.draws],['J',1,1])
   }
-  assert.deepEqual([p.hand,p.jokers],['BJJ',2])
-  p.height=30
-  assert.equal(spend(p),undefined)
-  assert.deepEqual([p.hand,p.jokers],['BJJ',2])
-  p.height=0
-  assert.equal(spend(p),'B')
-  guaranteed(p,100)
-  assert.deepEqual([p.hand,p.jokers],['JJB',0])
+  assert.equal(p.jokers,1)
   assert.equal(new Match(0,pair,0).players[0].jokers,0)
 })
 
@@ -213,10 +235,10 @@ test('the caster follows the lift upward before disappearing',()=>{
   }
 })
 
-test('ground K plays the front card even when returning a smash',()=>{
+test('ground K plays the held card even when returning a smash',()=>{
   for(const side of [0,1])for(const card of ['J','B','N'])for(const smash of [false,true]){
     const m=new Match(1-side,pair,0),p=m.players[side]
-    Object.assign(p,{rage:67,hand:card+'N'})
+    Object.assign(p,{rage:0,hand:card})
     m.phase='play'
     m.rally=3
     Object.assign(m.ball,{x:p.x+p.facing*10,y:FLOOR-32,drag:1,duration:1,smash})
@@ -228,7 +250,7 @@ test('ground K plays the front card even when returning a smash',()=>{
     assert.equal(m.ball.blackGold,card==='B')
     assert.equal(m.ball.skill,card==='N'?'magician':null)
     assert.equal(p.cutIn,card==='B'?CUT_IN_TICKS:0)
-    assert.equal(p.hand,'N')
+    assert.equal(p.hand,'')
     assert.equal(m.ball.defence,smash&&card==='N'?'drop':null)
     assert.equal(m.ball.drop,card==='N')
   }
@@ -245,14 +267,14 @@ test('the computer plays its joker on the ground without a skill key',()=>{
       m.step([empty(),input])
     }
     assert.equal(m.ball.relay,true)
-    assert.equal(p.hand.length,2)
+    assert.equal(p.hand.length,0)
   }
 })
 
 test('a jump drop can use an ordinary card but cannot spend a gold or black joker',()=>{
   for(const card of ['N','J','B']){
     const m=new Match(0,pair,1),p=m.players[1]
-    Object.assign(p,{rage:34,hand:card})
+    Object.assign(p,{rage:0,hand:card})
     for(let i=0;i<=109;i++)m.step([i===0?hit:empty(),{dir:0,jump:i===75,shot:i===109?'drop':undefined}])
     assert.ok(p.height>0&&m.ball.drop)
     assert.equal(m.ball.skill,card==='N'?'magician':null)
@@ -261,7 +283,7 @@ test('a jump drop can use an ordinary card but cannot spend a gold or black joke
   }
 })
 
-test('a missed swing never spends the front card or starts a highlight',()=>{
+test('a missed swing never spends the held card or starts a highlight',()=>{
   for(const card of ['N','J','B']){
     const m=new Match(0,pair,1),p=m.players[1]
     Object.assign(p,{rage:34,hand:card})

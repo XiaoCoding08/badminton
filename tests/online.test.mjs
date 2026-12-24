@@ -100,6 +100,24 @@ test('stale games, invalid movement, and invalid snapshots have no effect',()=>{
 })
 
 
+test('a guest accepts a full reserve but rejects stale queues and impossible draw progress',()=>{
+  const lineup=['magician','engineer']
+  let packet
+  const host=new OnlineMatch(0,1,p=>{packet=structuredClone(p)},lineup,1)
+  Object.assign(host.state.players[0],{hand:'N',rage:34,draws:1,misses:1})
+  for(let i=0;i<8&&!packet;i++)host.step(empty())
+  assert.equal(packet.type,'state')
+  for(const [hand,rage,valid] of [['N',34,true],['NJ',34,false],['',34,false],['N',35,false],['?',1,false]]){
+    const guest=new OnlineMatch(1,1,()=>{},lineup,1)
+    const next=structuredClone(packet)
+    Object.assign(next.state.players[0],{hand,rage})
+    guest.receive(next)
+    guest.step(empty())
+    const p=guest.state.players[0]
+    assert.deepEqual([p.hand,p.rage],valid?[hand,rage]:['',0])
+  }
+})
+
 // Exercise prediction and rewind over an ordered, delayed link.
 function delayedSmash({attacker=1,hero='storm',jump=75,powered=false,jitter=false,seed=79}={}){
   const queue=[],frames=[],events=[],last=[0,0],pictures=[[],[]]

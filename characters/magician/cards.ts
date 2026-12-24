@@ -1,34 +1,30 @@
 import {FLOOR,NET,STEP,JUMP_GRAVITY} from '../../core/constants.ts'
 import type {Match,Player} from '../../core/match.ts'
 
-// Queue order is play order. Strings and a per-player draw index keep
-// rewind snapshots independent, including pity progress between points.
+// A full meter reserves a draw, never a second card.
+export const DRAW_COST=34
 export const deckState=()=>({hand:'',draws:0,misses:0,jokers:0})
-export const cardCount=(rage:number)=>Math.floor(rage*3/100)
 export const isJoker=(card:string)=>card==='J'||card==='B'
 
 export function deal(p:Player,seed:number,practiceFirst=false){
-  while(p.hand.length<cardCount(p.rage)){
-    // A draw depends only on the match seed, side and draw number.
-    let x=(seed+Math.imul(2*++p.draws+p.side,0x9e3779b9))>>>0
-    x=Math.imul(x^(x>>>16),0x7feb352d)
-    x=Math.imul(x^(x>>>15),0x846ca68b)
-    const joker=(practiceFirst&&p.draws===1)||p.misses===4||((x^(x>>>16))>>>0)<.2*2**32
-    p.misses=joker?0:p.misses+1
-    // Upgrade the draw in place. Future draws can start the next trio
-    // even while the black joker waits behind other cards in the queue.
-    if(joker)p.jokers=(p.jokers+1)%3
-    p.hand+=!joker?'N':p.jokers?'J':'B'
-  }
+  if(p.hand||p.rage<DRAW_COST)return
+  p.rage=0
+  // A draw depends only on the match seed, side and draw number.
+  let x=(seed+Math.imul(2*++p.draws+p.side,0x9e3779b9))>>>0
+  x=Math.imul(x^(x>>>16),0x7feb352d)
+  x=Math.imul(x^(x>>>15),0x846ca68b)
+  const joker=(practiceFirst&&p.draws===1)||p.misses===4||((x^(x>>>16))>>>0)<.2*2**32
+  p.misses=joker?0:p.misses+1
+  if(joker)p.jokers=(p.jokers+1)%3
+  p.hand=!joker?'N':p.jokers?'J':'B'
 }
 
 export function spend(p:Player){
   // Even an aerial clear that clips the edge and becomes a weak lift keeps its card.
-  const card=p.hand[0]
+  const card=p.hand
   if(!card)return
   if(p.height>0&&(p.shot==='clear'||isJoker(card)))return
-  p.rage-=p.hand.length===1?34:33
-  p.hand=p.hand.slice(1)
+  p.hand=''
   return card
 }
 

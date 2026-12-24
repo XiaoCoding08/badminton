@@ -15,13 +15,8 @@ export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
 export function showSkillKey(hero:Hero){
   el('#skillKey').textContent=heroes[hero].skill
-  el('#skillTrigger').textContent=hero==='engineer'?'充满后自动强化':hero==='magician'?'地面 J/K 瞬杀':'充满后开大'
+  el('#skillTrigger').textContent=hero==='engineer'?'充满后跳起扣杀':hero==='magician'?'地面回球自动出牌':'天威满后开雷场'
   el('aside kbd[data-code=KeyL]').hidden=hero!=='storm'
-}
-function skillDetails(description:string){
-  return description.split('<br>').map(line=>
-    '<span>'+line.replace(/\d+(?:\.\d+)? *(?:秒|次|%)/g,'<b>$&</b>')+'</span>'
-  ).join('')
 }
 
 export class Selection {
@@ -191,16 +186,21 @@ export class Selection {
     title.querySelector('strong')!.textContent=choice?info.name:'待选择'
     el('.skillTitle strong').textContent=info.skill
     el('.skillTitle small').textContent=info.portrait.title
-    el('#skillText').innerHTML=choice?skillDetails(info.description):'点击下方角色，查看海报和技能。'
+    el('#skillEffect').innerHTML=choice?info.description[0]:'点击下方角色，查看海报和技能。'
+    el('#highlightName').textContent=info.highlight
+    el('#highlightEffect').innerHTML=choice?info.description[1]:''
     el('#ultimateKey').textContent=i?'I':'L'
     const magician=hero==='magician'
     const passive=hero==='engineer'
     el('#manualSkill').hidden=cpu||passive||magician
-    el('#cpuSkill').hidden=!cpu||passive
-    el('#passiveSkill').hidden=!passive
+    el('#cpuSkill').hidden=!cpu
+    el('#cpuSkill').textContent=info.tip
+    el('#passiveSkill').hidden=cpu||!passive
     el('#cardSkill').hidden=cpu||!magician
-    el('#cardSkill').textContent=i?'地面 O/P 触发王牌，空中留牌':'地面 J/K 触发王牌，空中留牌'
-    el('#feedSkill').textContent=passive?'充满后自动强化下一次扣杀':magician?'地面 J/K 触发王牌，满充首张为王牌':'回球充能，充满后按 L 开大'
+    const smash=i?'O':'J'
+    el('#cardSkill').textContent='地面 '+smash+'/'+(i?'P':'K')+' 出牌，跳杀留牌'
+    el('#passiveSkill').textContent='跳到高点，按 '+smash+' 扣杀'
+    el('#feedSkill').textContent=passive?'回球充满橙条后，跳起按 J 打出重炮':magician?'地面按 J 或 K 自动出牌，勾选满充可试王牌':'天威攒满后按 L 开雷场，回球就能召唤落雷'
     const status=el('#pickLeft')
     if(this.mode==='online')status.textContent=locked?'等待好友锁定…':this.locked[1]?'好友已锁定':'好友选人中'
     else if(this.mode==='duo')status.textContent=number+'P 选择角色'

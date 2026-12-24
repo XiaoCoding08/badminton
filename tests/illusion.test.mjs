@@ -25,7 +25,7 @@ function reply(side,kind,active=true){
 
 for(const kind of ['clear','drop'])test(kind+' decoys share contact, clear the net and mirror without changing the real shot',()=>{
   const left=reply(0,kind),right=reply(1,kind),plain=reply(0,kind,false)
-  assert.equal(left.players[0].hand.length,2)
+  assert.equal(left.players[0].hand.length,0)
   assert.equal(left.ball.skill,'magician')
   assert.equal(left.zones.length,0)
   assert.deepEqual(illusions(plain.ball),[])
@@ -72,11 +72,11 @@ test('decoys fade early and leave the real shuttle alone before half-flight',()=
     assert.equal(previous,0)
   }
 })
-test('serve keeps all charges, each non-smash return automatically spends one and an ordinary counter clears the illusion',()=>{
+test('serve keeps a card, the next ground return spends it and an ordinary counter clears the illusion',()=>{
   const m=new Match(0,lineup,1)
   m.startCharged(m.players[0])
   m.step([clear,empty()])
-  assert.equal(m.players[0].hand.length,3)
+  assert.equal(m.players[0].hand.length,1)
   assert.equal(m.ball.skill,null)
   for(let i=0;i<4;i++){
     for(const side of [1,0]){
@@ -90,9 +90,9 @@ test('serve keeps all charges, each non-smash return automatically spends one an
         m.step(input)
       }
       assert.equal(m.rally,before+1)
-      assert.equal(illusions(m.ball).length,side===0&&i<3?1:0)
+      assert.equal(illusions(m.ball).length,side===0&&i===0?1:0)
     }
-    assert.equal(m.players[0].hand.length,Math.max(0,2-i))
+    assert.equal(m.players[0].hand.length,0)
   }
 })
 test('practice partner can commit to the short decoy and correct before landing',()=>{
@@ -128,14 +128,14 @@ test('late guest return replays the same decoys on both peers',()=>{
     }
   }
   assert.ok(matches>40)
-  for(const peer of [host,guest])assert.equal(peer.state.players[1].hand.length,2)
+  for(const peer of [host,guest])assert.equal(peer.state.players[1].hand.length,0)
 })
 
 test('charged and uncharged jump smashes follow the same single-shuttle flight',()=>{
   for(const side of [0,1]){
     const active=reply(side,'smash'),plain=reply(side,'smash',false)
     assert.ok(active.ball.smash)
-    assert.equal(active.players[side].hand.length,3)
+    assert.equal(active.players[side].hand.length,1)
     while(plain.phase==='play'){
       assert.deepEqual(active.ball,plain.ball)
       assert.deepEqual(illusions(active.ball),[])
@@ -144,10 +144,10 @@ test('charged and uncharged jump smashes follow the same single-shuttle flight',
     }
   }
 })
-test('edge hits, normal and perfect smashes keep the front card and have no decoy on either side',()=>{
+test('edge hits, normal and perfect smashes keep the held card and have no decoy on either side',()=>{
   for(const side of [0,1])for(const ahead of [-2,1,15]){
     const m=new Match(1-side,lineup,1),p=m.players[side]
-    Object.assign(p,{hand:'NJ',rage:67,height:60})
+    Object.assign(p,{hand:'N',rage:10,height:60})
     m.phase='play'
     m.rally=1
     Object.assign(m.ball,{x:p.x+ahead*p.facing,y:FLOOR-110,drag:1,duration:1})
@@ -155,8 +155,8 @@ test('edge hits, normal and perfect smashes keep the front card and have no deco
     assert.equal(m.ball.smash,ahead>=0)
     assert.equal(m.ball.quality,ahead<0?'weak':ahead===1?'normal':'perfect')
     assert.equal(m.ball.skill,null)
-    assert.equal(p.hand,'NJ')
-    assert.equal(p.rage,ahead===15?76:72)
+    assert.equal(p.hand,'N')
+    assert.equal(p.rage,ahead===15?19:15)
     assert.deepEqual(illusions(m.ball),[])
     assert.equal(illusionOpacity(m.ball),0)
   }

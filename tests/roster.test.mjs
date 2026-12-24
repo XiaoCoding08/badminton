@@ -185,7 +185,7 @@ test('a lightning hit still permits a buffered precise block',()=>{
   assert.equal(p.shockStacks,1)
 })
 
-test('lightning slows movement immediately in either direction, caps at 30% and refreshes for three seconds',()=>{
+test('lightning slows movement immediately in either direction, caps at 45% and refreshes for three seconds',()=>{
   assert.equal(SHOCK_TICKS,Math.round(3/REAL_STEP))
   for(const hero of ['storm','engineer','magician']){
     const m=new Match(0,[hero,'storm']),p=m.players[0]
@@ -198,7 +198,7 @@ test('lightning slows movement immediately in either direction, caps at 30% and 
     }
     for(const [id,stacks] of [1,2,3,3].entries()){
       m.zones.push({id,target:0,x:p.x,left:1,radius:id%2?JUDGMENT_RADIUS:RADIUS})
-      const factor=[1,.9,.8,.7][stacks]
+      const factor=[1,.85,.70,.55][stacks]
       move(1,factor,id===0)
       assert.ok(p.height>0)
       assert.deepEqual([p.shockStacks,p.shockTicks],[stacks,SHOCK_TICKS])
@@ -207,10 +207,10 @@ test('lightning slows movement immediately in either direction, caps at 30% and 
       move(0,factor)
     }
     m.zones.push({id:4,target:0,x:p.x+RADIUS+1,left:1,radius:RADIUS})
-    move(-1,.7)
+    move(-1,.55)
     assert.equal(p.shockTicks,SHOCK_TICKS-4)
     for(let i=5;i<SHOCK_TICKS-1;i++)m.step(idle)
-    move(1,.7)
+    move(1,.55)
     assert.equal(p.shockTicks,1)
     move(-1,1)
     assert.deepEqual([p.shockStacks,p.shockTicks],[0,0])
@@ -323,7 +323,7 @@ test('legacy skill inputs, serve and jump leave both hands intact',()=>{
   m.step([{...activate,...hit},{...activate,jump:true,dir:-1}])
   assert.equal(m.rally,1)
   assert.ok(m.players[1].height>0&&m.players[1].x<365)
-  assert.deepEqual(m.players.map(p=>[p.hand.length,p.cutIn]),[[3,0],[3,0]])
+  assert.deepEqual(m.players.map(p=>[p.hand.length,p.cutIn]),[[1,0],[1,0]])
   assert.deepEqual(m.events,['jump','serve'])
 })
 
@@ -352,7 +352,7 @@ test('same-tick ultimate activates storm without consuming magician cards on a s
     assert.equal(m.rally,2)
     assert.equal(m.ball.smash,true)
     assert.equal(m.ball.skill,hero==='magician'?null:hero)
-    assert.equal(m.players[1].hand.length,hero==='magician'?3:0)
+    assert.equal(m.players[1].hand.length,hero==='magician'?1:0)
     assert.equal(m.players[1].cutIn,hero==='storm'?CUT_IN_TICKS:0)
   }
 })
@@ -388,6 +388,7 @@ for(const shot of ['clear','drop'])test('late '+shot+' joker input and duplicate
       const p=peer.state.players[attacker]
       p.jokers=black?2:0
       peer.state.startCharged(p)
+      p.rage=34 // A full reserve refills exactly once, even on replay.
     }
     for(tick=0;tick<315;tick++){
       for(const {pkt} of packets.filter(item=>item.at===tick)){
@@ -410,7 +411,9 @@ for(const shot of ['clear','drop'])test('late '+shot+' joker input and duplicate
     assert.ok(shared.every(key=>paths[0].get(key).blackGold===black))
     for(const key of shared)assert.deepEqual(paths[0].get(key),paths[1].get(key))
     for(const {state} of peers){
-      assert.equal(state.players[attacker].hand.length,2)
+      const p=state.players[attacker]
+      assert.deepEqual([p.hand.length,p.draws],[1,2])
+      assert.equal(p.hand,peers[0].state.players[attacker].hand)
       assert.equal(state.players[attacker].cutIn,0)
     }
   }

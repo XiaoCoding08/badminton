@@ -64,60 +64,54 @@ test('only a ready cannon sends a pulse to the mechanical fist',()=>{
   p.pursuit=true
   assert.doesNotMatch(art(),/coilPulse/)
 })
-test('draw progress resets at each real draw and respects the cost of the next card',()=>{
+test('the bar tracks the next draw independently of the single card',()=>{
   const p=player('magician')
-  for(const [rage,want] of [[0,0],[33,33/34],[34,0],[66,32/33],[67,0],[99,32/33],[100,1]]){
+  for(const [rage,want] of [[0,0],[33,33/34],[34,0],[17,.5],[34,1]]){
     p.rage=rage
     deal(p,1,true)
-    assert.equal(meterState(p,first,true).progress,want)
+    const view=meterState(p,first,true)
+    assert.equal(view.progress,want)
+    assert.equal((meterArt(view,0).match(/class="flip"/g)||[]).length,p.hand?1:0)
   }
+  assert.equal(p.draws,1)
   assert.equal(meterState(p,second,true).label,'O/P · 王牌')
   assert.equal(meterState(p,first,true).label,'J/K · 王牌')
-  for(let n=0;n<3;n++){
-    spend(p)
-    assert.equal(meterState(p,first,true).progress,0)
-  }
+  spend(p)
+  deal(p,1)
+  assert.equal(meterState(p,first,true).progress,0)
 })
 test('opponents can only distinguish a held card from an empty hand',()=>{
   const p=player('magician')
   let held
-  for(let n=0;n<=3;n++){
-    p.hand='BJN'.slice(0,n)
-    p.draws=12
-    p.jokers=2
-    p.rage=[32,50,96,100][n]
+  for(const hand of ['','N','J','B']){
+    Object.assign(p,{hand,draws:12,jokers:hand==='B'?0:2,rage:hand?34:32})
     const v=meterState(p,null,true)
-    p.hand='NNN'.slice(0,n)
-    p.jokers=0
-    p.rage=[0,34,67,100][n]
+    Object.assign(p,{hand:hand?'N':'',jokers:0,rage:0})
     assert.deepEqual(v,meterState(p,null,true))
-    assert.equal(v.cards,n?'?':'')
-    assert.equal(v.label,n?'手牌就绪':'抽牌中')
-    if(n===1)held=v
-    if(n>1)assert.deepEqual(v,held)
+    assert.equal(v.cards,hand?'?':'')
+    assert.equal(v.label,hand?'手牌就绪':'抽牌中')
+    if(hand==='N')held=v
+    if(hand)assert.deepEqual(v,held)
     assert.equal(v.jokers,0)
     assert.doesNotMatch(meterArt(v,0),/meterFill|meterTip/)
   }
 })
 
-test('all crystals stay lit until the queued black joker is spent, then reveal new progress',()=>{
+test('all crystals stay lit until the black joker is spent, then reveal the refill',()=>{
   const p=player('magician')
   const view=()=>meterState(p,first,true)
-  Object.assign(p,{draws:7,jokers:2,hand:'JN',rage:99,misses:4})
+  Object.assign(p,{draws:7,jokers:2,rage:34,misses:4})
   assert.equal(view().jokers,2)
-  p.rage=100
   deal(p,0)
-  assert.deepEqual([p.hand,p.jokers,p.cutIn],['JNB',0,0])
+  assert.deepEqual([p.hand,p.jokers,p.cutIn],['B',0,0])
   assert.equal(view().jokers,3)
-  assert.equal(spend(p),'J')
-  p.rage=100
+  p.rage=34
   p.misses=4
   deal(p,0)
-  assert.deepEqual([p.hand,p.jokers],['NBJ',1])
-  assert.equal(view().jokers,3)
-  assert.equal(spend(p),'N')
+  assert.deepEqual([p.hand,p.jokers,p.draws],['B',0,8])
   assert.equal(view().jokers,3)
   assert.equal(spend(p),'B')
+  deal(p,0)
   assert.equal(view().jokers,1)
   assert.equal(view().cards,'J')
 })

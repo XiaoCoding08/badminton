@@ -1,6 +1,6 @@
 import {heroes,type Hero} from '../characters/registry.ts'
 import {FIELD} from '../characters/storm/skill.ts'
-import {OVERDRIVE,REAL_STEP,type Player,type Side} from '../core/match.ts'
+import {chargeLimit,OVERDRIVE,REAL_STEP,type Player,type Side} from '../core/match.ts'
 import {meterArt} from './meterArt.ts'
 
 type Mode='charge'|'ready'|'field'|'spent'|'pursuit'
@@ -21,7 +21,7 @@ export interface Meter {
 export function meterState(p:Player,keys:readonly string[]|null,canCast:boolean):Meter{
   const hero=p.hero??'storm'
   const view:Meter={
-    hero,side:p.side,mode:'charge',progress:p.rage/100,label:'',
+    hero,side:p.side,mode:'charge',progress:p.rage/chargeLimit(p),label:'',
     warning:p.stun?'眩晕':p.knock?'击退':p.slow?'减速 '+OVERDRIVE.slowPercent+'%':'',
     cards:'',jokers:0,concealed:false
   }
@@ -34,14 +34,9 @@ export function meterState(p:Player,keys:readonly string[]|null,canCast:boolean)
       return view
     }
     view.cards=p.hand
-    // A held black joker keeps all sockets lit while the next trio accrues.
-    view.jokers=p.hand.includes('B')?3:p.jokers
-    const count=p.hand.length
-    const from=Math.ceil(count*100/3),to=Math.ceil((count+1)*100/3)
-    view.progress=count===3?1:(p.rage-from)/(to-from)
-    const next=p.hand[0]
-    view.label=!next?'抽牌 '+Math.round(view.progress*100)+'%':next==='N'?'自动 · 幻影':
-      keys[3]+'/'+keys[4]+' · '+(next==='B'?'黑金王牌':'王牌')
+    view.jokers=p.hand==='B'?3:p.jokers
+    view.label=!p.hand?'抽牌 '+Math.round(view.progress*100)+'%':p.hand==='N'?'自动 · 幻影':
+      keys[3]+'/'+keys[4]+' · '+(p.hand==='B'?'黑金王牌':'王牌')
   }else if(hero==='engineer'){
     view.mode=p.pursuit?'pursuit':p.rage===100?'ready':'charge'
     view.label=p.pursuit?'追击就绪':p.rage===100?'重炮就绪':'充能 '+p.rage+'%'
@@ -86,7 +81,8 @@ export function createMeter(root:HTMLElement,slot:number){
       caption.textContent=v.warning||v.label
       root.classList.toggle('impaired',!!v.warning)
       const extra=v.hero==='magician'&&!v.concealed?
-        '，手牌 '+v.cards.length+' 张，王牌累计 '+v.jokers+'/3'+(v.cards.includes('B')?'，持有黑金王牌':''):
+        '，手牌 '+v.cards.length+' 张，王牌累计 '+v.jokers+'/3'+(v.cards==='B'?'，持有黑金王牌':'')+
+        (v.progress===1?'，出牌后立即补牌':''):
         v.mode==='field'?'，神罚可用':v.mode==='spent'?'，神罚已用':''
       root.setAttribute('aria-label',(v.side+1)+'P '+heroes[v.hero].name+'，'+v.label+extra+(v.warning?'，'+v.warning:''))
     }
