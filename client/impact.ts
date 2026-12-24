@@ -27,7 +27,7 @@ export type Impact={
 }
 // Local to the striker at contact. The shuttle and player can both keep
 // moving during follow-through without dragging the racket back to the hit.
-export type Swing={kind:Strike,age:number,ahead:number,height:number,color:string}
+export type Swing={toss?:boolean,kind:Strike,age:number,ahead:number,height:number,color:string}
 const white='#fffef0'
 const palette:Record<Strike,string>={
   serve:'#ffdb60',clear:'#9adfff',drive:'#41bfff',drop:'#85ffce',slice:'#39ffbf',

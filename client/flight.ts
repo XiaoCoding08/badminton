@@ -25,9 +25,9 @@ export function renderBall(m:Match,fraction:number):Ball{
   return {...b,...past(b,b.duration,b.ticks,back),ticks:b.ticks-back}
 }
 
-export function flightTrail(b:Flight,clock:Ball,view:Perspective){
+export function flightTrail(b:Flight,clock:Ball,view:Perspective,limit=15){
   const path=[]
-  for(let i=Math.min(15,Math.ceil(clock.ticks));i>=0;i--){
+  for(let i=Math.min(limit,Math.ceil(clock.ticks));i>=0;i--){
     const {x,y}=past(b,clock.duration,clock.ticks,Math.min(i,clock.ticks))
     path.push({x:view.x(x),y})
   }

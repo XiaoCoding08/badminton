@@ -2,6 +2,8 @@
 // same 1-based drawing order as motion/magician/*/pose.cjs.
 export const actions={
   idle:['idle'],
+  steps:['pressToe','bringKnee','catchStep','carryStep','trailStep','shiftBack','rockBack','reachBack',
+    'catchRight','catchLeft','gatherFeet','plantLeft','balance'],
   approach:['gather','closeStride','setHeel','plantStep','gatherR','closeStrideR','setHeelR','plantStepR'],
   run:['extendR','heelR','plantR','compressR','passR','pushR','liftR','floatR',
     'extendL','heelL','plantL','compressL','passL','pushL','liftL','floatL'],

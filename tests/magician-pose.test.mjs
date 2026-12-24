@@ -318,3 +318,51 @@ test('standing serve, high forehand, lift and jump use their own rig contacts',(
     assert.ok(Math.hypot(u-ahead,v-height)<1)
   }
 })
+
+test('running starts in short steps and settles over the leading foot on either court',()=>{
+  for(const side of [0,1])for(const direction of [1,-1]){
+    const p=new Match(1,['magician','magician']).players[side],step=new Footwork()
+    const pose=(t,delta=0)=>{
+      p.run=Math.sign(delta)*p.facing
+      p.x+=delta*p.facing
+      const id=step.pose(p,t)
+      return sample({id,feet:id<8?id:undefined,progress:step.progress,runEdge:step.runEdge}).name
+    }
+    assert.equal(pose(0),'idle')
+    const start=Array.from({length:6},(_,i)=>pose((i+1)*.02,direction*(i?4:2)))
+    assert.deepEqual(start,direction>0?
+      ['pressToe','bringKnee','catchStep','carryStep','trailStep','compressR']:
+      ['shiftBack','rockBack','reachBack','pushL','pushL','passL'])
+    if(direction>0)assert.equal(pose(.14,4),'passR')
+    const stop=[.16,.20,.23,.27].map(t=>pose(t))
+    assert.deepEqual(stop,direction>0?['catchLeft','plantLeft','balance','idle']:
+      ['catchRight','gatherFeet','balance','idle'])
+    assert.equal(pose(.3,2),'pressToe')
+    assert.equal(pose(.32),'balance')
+    assert.equal(pose(.37),'idle')
+    assert.equal(pose(.38,-2),'shiftBack')
+    p.stun=1
+    pose(.39)
+    assert.equal(step.runEdge,undefined)
+  }
+})
+
+test('reversing through the initial position keeps the stride, with no delayed braking on contact',()=>{
+  const p=new Match(1,['magician','storm']).players[0],step=new Footwork()
+  step.pose(p,0)
+  for(let i=1;i<=12;i++){
+    p.run=i<=6?1:-1
+    p.x+=p.run*6
+    const id=step.pose(p,i*.03)
+    if(i===12)assert.equal(sample({id,feet:id,progress:step.progress,runEdge:step.runEdge}).name,'extendR')
+  }
+  p.run=0
+  step.pose(p,.38)
+  const edge=step.runEdge
+  assert.equal(sample({runEdge:edge,age:0,hit:{kind:'drive',age:0,height:62,ahead:17}}).name,'top')
+  p.height=3
+  p.vy=250
+  step.pose(p,.4)
+  assert.equal(step.runEdge,undefined)
+  assert.equal(step.approach,undefined)
+})

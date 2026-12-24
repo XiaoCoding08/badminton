@@ -1,7 +1,7 @@
 import {type Player,FLOOR,STUN} from '../core/match'
 import type {Swing} from './impact'
 import {type Ctx,ink,oval,box,label} from './pixels'
-import {runningArm} from '../characters/common/frames'
+import {runningArm,type RunEdge} from '../characters/common/frames'
 import {overheadAge} from '../characters/common/overhead'
 import {drawSlow} from '../characters/engineer/effects'
 import {presentation} from '../characters/presentation'
@@ -13,6 +13,7 @@ const teams=[
 ]
 
 type PlayerMotion={
+  runEdge?:RunEdge,
   approach?:'left'|'right',
   celebrate?:boolean, tag?:boolean,
   hit?:Swing, feet?:number, freeSwing?:number, progress?:number, turnTime?:number, landing?:number,
@@ -51,13 +52,13 @@ export function drawPlayer(c:Ctx,p:Player,id:number,t:number,motion:PlayerMotion
     c.rotate(-.19*recoil)
     c.translate(Math.sin(age*42)*1.25*(1-age),0)
   }
-  if(id===8&&!reduced){
+  if(id===8&&!reduced&&!motion.runEdge){
     const bob=p.hero==='engineer'?0:.012*Math.sin(t*4)
     c.scale(1,(celebrate?1.04:1)+bob)
   }
   presentation[p.hero??'storm'].draw(c,p,t,{
     id,feet,age:overheadAge(motion),hit,progress,height:p.height,vy:p.vy,
-    landing:motion.landing,approach:motion.approach,freeSwing,reduced
+    landing:motion.landing,approach:motion.approach,runEdge:motion.runEdge,freeSwing,reduced
   })
   c.restore()
   if(tag){

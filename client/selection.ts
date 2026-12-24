@@ -15,8 +15,8 @@ export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
 export function showSkillKey(hero:Hero){
   el('#skillKey').textContent=heroes[hero].skill
-  el('#skillTrigger').textContent=hero==='engineer'?'充满后自动强化':'充满后开大'
-  el('aside kbd[data-code=KeyL]').hidden=hero==='engineer'
+  el('#skillTrigger').textContent=hero==='engineer'?'充满后自动强化':hero==='magician'?'地面 J/K 瞬杀':'充满后开大'
+  el('aside kbd[data-code=KeyL]').hidden=hero!=='storm'
 }
 function skillDetails(description:string){
   return description.split('<br>').map(line=>
@@ -193,11 +193,14 @@ export class Selection {
     el('.skillTitle small').textContent=info.portrait.title
     el('#skillText').innerHTML=choice?skillDetails(info.description):'点击下方角色，查看海报和技能。'
     el('#ultimateKey').textContent=i?'I':'L'
+    const magician=hero==='magician'
     const passive=hero==='engineer'
-    el('#manualSkill').hidden=cpu||passive
+    el('#manualSkill').hidden=cpu||passive||magician
     el('#cpuSkill').hidden=!cpu||passive
     el('#passiveSkill').hidden=!passive
-    el('#feedSkill').textContent=passive?'充满后自动强化下一次扣杀':'回球充能，充满后按 L 开大'
+    el('#cardSkill').hidden=cpu||!magician
+    el('#cardSkill').textContent=i?'地面 O/P 触发王牌，空中留牌':'地面 J/K 触发王牌，空中留牌'
+    el('#feedSkill').textContent=passive?'充满后自动强化下一次扣杀':magician?'地面 J/K 触发王牌，满充首张为王牌':'回球充能，充满后按 L 开大'
     const status=el('#pickLeft')
     if(this.mode==='online')status.textContent=locked?'等待好友锁定…':this.locked[1]?'好友已锁定':'好友选人中'
     else if(this.mode==='duo')status.textContent=number+'P 选择角色'

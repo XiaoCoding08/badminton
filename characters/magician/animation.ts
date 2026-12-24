@@ -1,6 +1,6 @@
 import type {Swing} from '../../client/impact.ts'
 import {ease} from '../common/jump.ts'
-import {runFrame,type BodyMotion} from '../common/frames.ts'
+import {runFrame,type BodyMotion,type RunEdge} from '../common/frames.ts'
 import {plantedFrame} from '../common/ground.ts'
 import {actions,type Frame} from './clips.ts'
 import {tips} from './tips.ts'
@@ -48,6 +48,11 @@ function groundContact(hit:Swing):Frame{
 }
 function groundFollow(hit:Swing,start:Frame):Frame{
   const {age}=hit
+  if(hit.toss){
+    // Release upwards even when the first contact was above the head.
+    const first=hit.height<22?8:hit.height<36?9:hit.height<48?10:hit.height<56?11:12
+    return age<.025?start:lift[Math.min(15,first-1+Math.floor((age-.025)/.032))]
+  }
   if(hit.ahead< -5)return plantedFrame([start,'loosen','liftLower','liftRelax','liftReset'],age,start)
   if(hit.kind==='block')return plantedFrame([start,'returnFlat','returnUp','square'],age,start)
   if((hit.height<32||start==='liftFlat'||start==='liftGrip')&&hit.kind!=='serve'){
@@ -71,6 +76,27 @@ function follow(age:number,height:number,vy:number,start:Frame):Frame{
     return sample(smash,22+skip,swing.slice(0,swing.length-skip),age)
   }
   return vy>=0||height>34?'tuck':height>15?'descend':'toe'
+}
+
+// The ankles pass each other on drawings 5 and 13.
+export function leadingBoot(phase:number){
+  return phase<24||phase>=72?'right':'left'
+}
+
+function changeStep({travel,phase,stopAge}:RunEdge):Frame|undefined{
+  if(stopAge===undefined){
+    if(travel>=20)return
+    if(phase<20)return actions.steps[Math.floor(phase/4)]
+    if(phase>84)return actions.steps[5+Math.floor((96-phase)/4)]
+    return
+  }
+  // Skip the deep catch on a tap. The first stop pose follows the
+  // leading boot, including when cycling backwards through the strip.
+  const age=stopAge+(travel<8?.06:travel<12?.032:0)
+  const right=leadingBoot(phase)==='right'
+  if(age<.032)return right?'catchRight':'catchLeft'
+  if(age<.06)return right?'gatherFeet':'plantLeft'
+  return age<.1?'balance':'idle'
 }
 
 export function magicianPose(m:BodyMotion){
@@ -106,7 +132,9 @@ export function magicianPose(m:BodyMotion){
     name=sample(lift,1,liftTicks,age*60)
   }else if(age!==undefined){
     name=age<0?sample(ground,1,groundTimes,age):plantedFrame(forehand,age,'finishTurn')
-  }else if(feet!==undefined&&feet<8)name=runFrame(actions.run,feet,progress)
+  }else if(feet!==undefined&&feet<8){
+    name=(m.runEdge&&changeStep(m.runEdge))??runFrame(actions.run,feet,progress)
+  }else if(id===8&&m.runEdge)name=changeStep(m.runEdge)??'idle'
   else if(id===9)name='load'
   else if(id!==8)name='guard'
 

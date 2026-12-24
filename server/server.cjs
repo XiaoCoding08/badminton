@@ -43,7 +43,7 @@ function attach(server, waitMs=180000) {
   server.on('upgrade',(req,sock,head)=>{
     if(req.url!=='/play')return
     if(!req.headers.host||req.headers.origin!=='http://'+req.headers.host||
-      req.headers['sec-websocket-protocol']!=='shuttle-v7'||wss.clients.size>=24)
+      req.headers['sec-websocket-protocol']!=='shuttle-v11'||wss.clients.size>=24)
       return sock.destroy()
     const ip=sock.remoteAddress
     const count=(attempts.get(ip)||0)+1

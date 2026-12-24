@@ -8,6 +8,7 @@ import {Court,DETAIL} from './game'
 import {prepareHighlight} from './ultimate'
 import {FIELD} from '../characters/storm/skill'
 import {rallyBoost,OVERDRIVE,REAL_STEP} from '../core/match'
+import {relayBonus} from '../characters/magician/cards'
 import {type Level} from '../core/partner'
 import {heroes,type Hero} from '../characters/registry'
 import {Selection,showSkillKey,type Mode} from './selection'
@@ -415,8 +416,9 @@ court.report=()=>{
   const shot=defence || placement || (b.quality==='perfect' ? (b.smash?'完美扣杀':'精准挡网') :
     b.quality==='weak' ? '被动挑球' : b.quality==='low' ? '低点扣杀' : b.smash ? '扣杀' : '')
   const skill=b.skill?heroes[b.skill]:null
-  const feedback=b.followUp?'火力全开 · 球速 +'+OVERDRIVE.followBonus+'%':b.judgment?'神罚降临 · 球速 +20%':b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
-  contact.style.borderColor=skill?.color??''
+  const relay=(b.blackGold?'压轴演出':'幻牌瞬杀')+(b.smash?' · 球速 +'+relayBonus(b.blackGold)+'%':' · 挑起')
+  const feedback=b.relay?relay:b.followUp?'火力全开 · 球速 +'+OVERDRIVE.followBonus+'%':b.judgment?'神罚降临 · 球速 +20%':b.skill==='magician'?heroes.magician.skill:skill?[skill.skill,shot].filter(Boolean).join(' · '):shot
+  contact.style.borderColor=b.blackGold?'#ffcf51':skill?.color??''
   const meters=el('#meters')
   const practice=court.practice,stats=el('#practiceStats')
   stats.hidden=!practice
@@ -427,16 +429,29 @@ court.report=()=>{
     const key=court.online?(p.side===court.online.side?'L':'好友'):i===1&&court.partner?'电脑':names[i][5]
     const hero=heroes[p.hero??'storm']
     const emperor=p.hero==='storm'
+    const hidden=key==='好友'||key==='电脑'
+    const card=p.hand[0]==='B'?'黑金王牌':p.hand[0]==='J'?'王牌':'幻影'
+    const trigger=p.hand[0]==='N'?'自动':names[court.online?0:i].slice(3,5).join('/')
+    const hand=hidden?'手牌 × '+p.hand.length:trigger+' · '+card+'  '+p.hand.length+'/3'
+    const trio=bar.querySelector('small')!
+    trio.hidden=hidden||p.hero!=='magician'
+    if(!trio.hidden){
+      const black=p.hand.includes('B')
+      trio.classList.toggle('merged',black&&!p.jokers)
+      trio.setAttribute('aria-label',(black?'持有黑金王牌，':'')+'王牌累计 '+p.jokers+'/3')
+      for(let j=0;j<3;j++)trio.children[j].classList.toggle('lit',j<p.jokers)
+    }
     bar.dataset.side=String(p.side)
-    bar.className=(p.field||p.charges?'active':p.rage===100?'ready':'')+
+    bar.dataset.hero=p.hero??''
+    bar.className=(p.field||p.hand?'active':p.rage===100?'ready':'')+
       (emperor?' emperor':'')+(p.judgmentReady?' primed':'')+(p.stun?' stun':p.slow?' slow':'')
-    bar.style.setProperty('--amount',(p.field?p.field*100/FIELD:p.charges?p.charges*100/3:p.rage)+'%')
+    bar.style.setProperty('--amount',(p.field?p.field*100/FIELD:p.rage)+'%')
     if(!i)showSkillKey(p.hero??'storm')
     bar.children[0].textContent=(practice?'':(p.side+1)+'P ')+hero.name
     const ready=p.hero==='engineer'?'重炮就绪':emperor&&!practice&&m.phase!=='play'?'天威已满':key.length===1?'按 '+key+' 开大':emperor?'天威已满':'充能已满'
     bar.children[1].textContent=p.stun?'眩晕 · 无法行动':p.pursuit?'追击 · 完美扣杀':p.knock?'击退':p.slow?'减速 · '+OVERDRIVE.slowPercent+'%':
       p.field?(p.judgmentReady?'◆ ':'')+'雷场 '+(Math.ceil(p.field*REAL_STEP*10)/10).toFixed(1)+'s':
-      p.charges?hero.skill+' × '+p.charges:p.rage===100?ready:(emperor?'天威 ':'充能 ')+p.rage
+      p.hand?hand:p.rage===100?ready:(emperor?'天威 ':'充能 ')+p.rage
   })
   if(practice){
     const {total,good,streak,record,result,feed}=practice
@@ -510,7 +525,7 @@ window.addEventListener('keydown',e=>{
   const k=bindings[side].indexOf(e.code)
   if(k<3||mode!=='duo')caps.get(e.code)?.classList.add('pressed')
   if(k===2)court.inputs[side].jump=true
-  if(k===5)court.inputs[side].ultimate=true
+  if(k===5&&court.orderedPlayers[side].hero==='storm')court.inputs[side].ultimate=true
   if(k===3||k===4)court.inputs[side].shot=k===3?'clear':'drop'
 })
 window.addEventListener('keyup',e=>{
