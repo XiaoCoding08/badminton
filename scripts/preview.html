@@ -22,8 +22,8 @@ button[aria-pressed=true],#toggle{color:#121b31;background:var(--yellow);border-
 .group,nav{gap:.55cqw}
 nav button{transform:skew(-9deg);height:3.65cqw;padding:0 1.8cqw}
 nav span{transform:skew(9deg)}
-html:not([data-hero="engineer"]) :is([data-mode="lift"],[data-mode="idle"]){display:none}
-[data-hero="engineer"] nav button{padding-inline:1.15cqw}
+html:not([data-hero="engineer"]) [data-mode="idle"],[data-hero="storm"] [data-mode="lift"]{display:none}
+:is([data-hero="engineer"],[data-hero="magician"]) nav button{padding-inline:1.15cqw}
 .stage{position:relative;isolation:isolate;overflow:hidden;background:#0a1433;box-shadow:0 0 0 .19cqw #374b6c;border-radius:.7cqw}
 canvas{display:block;image-rendering:pixelated}
 #scene{width:100%;aspect-ratio:1440/642}#scene canvas{width:100%!important;height:100%!important}

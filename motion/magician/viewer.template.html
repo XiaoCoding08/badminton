@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幻牌魔术师 · {{title}} · 骨骼试作</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091322;color:#f4f7fc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:22px}
+header,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:23px;margin:0}header{margin-bottom:18px}small{color:#93a7be;letter-spacing:1px}
+section{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(340px,1fr);gap:24px}
+canvas{display:block;width:100%;image-rendering:pixelated}
+#stage{border-radius:12px;background:#132940}
+aside{display:flex;flex-direction:column;justify-content:center;gap:14px}
+#grid{display:grid;grid-template-columns:repeat({{cols}},1fr);gap:5px}
+button,select{color:inherit;background:#192e45;font:inherit;border:1px solid transparent;border-radius:7px;cursor:pointer;padding:7px 12px}
+button:hover,select:hover{background:#28435d}
+#grid button{position:relative;padding:0;background:#13263c;aspect-ratio:1}
+#grid button::before{position:absolute;top:1px;left:3px;content:attr(data-no);font:10px monospace;color:#9fb6cb}
+#grid button.contact{background:#19464e;border-color:#59c5bd}
+#grid button[aria-current=true]{border-color:#ffda78;background:#374352;box-shadow:0 0 0 1px #ffda78}
+#state{font-variant-numeric:tabular-nums;color:#ffda78;font-weight:600}
+#play{color:#10223b;background:#ffda78;min-width:76px;font-weight:600}input{accent-color:#ffda78}
+.controls{justify-content:flex-start;gap:7px}footer{margin-top:16px;color:#9db3cc;font-size:13px}label{cursor:pointer}
+@media(max-width:780px){section{grid-template-columns:1fr;gap:10px}main{max-width:520px;padding:12px}aside{gap:9px}header{margin-bottom:10px}h1{font-size:19px}}
+</style>
+<main>
+<header><h1>幻牌魔术师 · {{title}} · 骨骼试作</h1><small>右手持拍　/　{{count}} 帧</small></header>
+<section>
+<div><canvas width="448" height="{{height}}" id="stage" aria-label="{{title}}动态预览"></canvas></div>
+<aside>
+<header style="margin:0"><span id="state"></span><label {{jump}}><input type="checkbox" id="jump" checked> {{toggle}}</label><label><input type="checkbox" id="bones"> 骨架</label></header>
+<div id="grid"></div>
+<div class="controls">
+<button id="play">暂停</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<select aria-label="速度" id="speed"><option value="1" selected>原速</option><option value=".5">半速</option><option value=".25">¼ 速</option></select>
+<button id="hit">{{focus}}</button>
+</div>
+</aside></section>
+<footer><span>空格播放或暂停　·　方向键逐帧　·　点选缩略图定位</span><span>{{note}}</span></footer>
+<div style="margin:24px 0 0;border-top:1px solid #314057;padding-top:18px">
+<header><b>同尺寸造型对照</b><small>与上方动作同步 · 脚底基准对齐</small></header>
+<div style="display:grid;grid-template-columns:repeat(2,1fr);text-align:center;background:#152b40;border-radius:12px;padding-top:14px;color:#aed1e5">
+<div>侧视标准图<canvas id="ref" width="336" height="294"></canvas></div>
+
+<div style="color:#ffda78">新版{{title}}<canvas id="new" width="336" height="294"></canvas></div>
+</div>
+</div></main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id)
+const count=data.frames.length,cols=data.cols
+const ref=new Image(), atlas=new Image(), court=new Image()
+const load=(img,src)=>new Promise(resolve=>{img.onload=resolve;img.src='data:image/png;base64,'+src})
+const ctx=$('stage').getContext('2d')
+let index=0,playing=true,elapsed=0,last=0
+const draw=(c,i,x,y)=>c.drawImage(atlas,i%cols*336,Math.floor(i/cols)*336,336,336,x,y,336,336)
+function show(){
+ for(const [id,src,i] of [['ref',ref,0],['new',atlas,index]]){
+   const c=$(id).getContext('2d')
+   c.clearRect(0,0,336,294)
+   c.drawImage(src,i%cols*336,Math.floor(i/cols)*336,336,294,0,0,336,294)
+ }
+ const frame=data.frames[index],tick=frame.tick+Math.min(Math.floor(elapsed),frame.duration-1)
+ const h=$('jump').checked?(data.heights[tick]??0):0
+ ctx.save();ctx.translate(0,ctx.canvas.height-court.height)
+ ctx.drawImage(court,0,0)
+ if(data.stride&&$('jump').checked){
+   const gap=data.stride*data.unit/2
+   ctx.fillStyle='#79d7c3'
+   for(let x=212+(data.mark-frame.distance)*data.unit-2*gap;x<ctx.canvas.width;x+=gap)ctx.fillRect(Math.round(x)-1,409,3,7)
+ }
+ ctx.fillStyle='#095b5e';ctx.beginPath();ctx.ellipse(212,401,49-h*.14,5,0,0,Math.PI*2);ctx.fill()
+ draw(ctx,index,44,119-h)
+ if($('bones').checked){
+   ctx.save();ctx.translate(44,119-h);ctx.lineWidth=1.5
+   for(const [j,chain] of frame.chains.entries()){
+     ctx.strokeStyle=['#79ecfd','#ffffff','#c68afa','#ffad55'][j]
+     ctx.fillStyle=ctx.strokeStyle;ctx.beginPath()
+     for(const p of chain)ctx.lineTo(...p)
+     ctx.stroke()
+     for(const p of chain){ctx.beginPath();ctx.arc(...p,2.6,0,Math.PI*2);ctx.fill()}
+   }
+   ctx.restore()
+ }
+ ctx.restore()
+ $('state').textContent=String(index+1).padStart(2,'0')+' / '+count+'　'+frame.phase
+ for(const [i,b] of [...$('grid').children].entries())b.setAttribute('aria-current',i===index)
+}
+function toggle(run){playing=run;$('play').textContent=playing?'暂停':'播放'}
+function seek(i){toggle(false);index=(i+count)%count;elapsed=0;show()}
+function tick(now){
+ if(playing){
+   elapsed+=Math.min(100,now-last)*data.rate*Number($('speed').value)/1000
+   const duration=()=>data.frames[index].duration+(index===data.contact-1?data.freeze:0)+(!data.stride&&(index===0||index===count-1)?10:0)
+   if(elapsed>=duration()){
+     while(elapsed>=duration()){elapsed-=duration();index=(index+1)%count}
+     show()
+   }else if(data.frames[index].height)show()
+ }
+ last=now;requestAnimationFrame(tick)
+}
+Promise.all([load(ref,'/*STANDARD*/'),load(atlas,'/*ATLAS*/'),load(court,'/*BG*/')]).then(()=>{
+ for(let i=0;i<count;i++){
+   const b=document.createElement('button'),c=document.createElement('canvas')
+   if(data.stride?i===1||i===9:i+1===data.contact)b.classList.add('contact')
+   b.title='第 '+(i+1)+' 帧 · '+data.frames[i].phase;b.dataset.no=i+1;b.setAttribute('aria-label',b.title)
+   c.width=c.height=336;draw(c.getContext('2d'),i,0,12)
+   b.append(c);b.onclick=()=>seek(i);$('grid').append(b)
+ }
+ $('play').onclick=()=>toggle(!playing);$('bones').onchange=$('jump').onchange=show
+ $('prev').onclick=()=>seek(index-1);$('next').onclick=()=>seek(index+1);$('hit').onclick=()=>seek(data.stride?(index===1?9:1):data.contact-1)
+ document.addEventListener('keydown',e=>{
+   if(e.target.tagName==='SELECT')return
+   if(e.code==='Space'){e.preventDefault();toggle(!playing)}
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(index+(e.key==='ArrowLeft'?-1:1))}
+ })
+ show();requestAnimationFrame(tick)
+})
+</script></html>

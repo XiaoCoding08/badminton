@@ -16,7 +16,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const actions={engineer,magician,storm:tracks}
 const drafts={
   storm:['emperor-sheet-v2.png','emperor-idle-v3.png'],
-  magician:Object.values(gallery).map(frame=>frame.sheet+'.webp'),
+  magician:Object.values(gallery).map(frame=>frame.sheet+'.png'),
   engineer:Object.values(engineerFrames).map(frame=>frame.sheet+'.png')
 }
 
@@ -71,7 +71,7 @@ for(const [id,clips] of Object.entries(actions)){
     const swing=[]
     for(let ms=-190;ms<660;ms++){
       const age=ms/1000
-      const hit=age<0?undefined:{age,ahead:3,height:66,kind:'clear'}
+      const hit=age<0?undefined:{age,ahead:id==='magician'?16:3,height:66,kind:'clear'}
       const {name}=pose({...base,age,hit,feet:8})
       if(ms>=180&&ms<360)assert.equal(name,'finishTurn')
       if(ms>=360&&ms<600)assert.notEqual(name,clips.ground.at(-1))

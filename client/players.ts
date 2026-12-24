@@ -13,6 +13,7 @@ const teams=[
 ]
 
 type PlayerMotion={
+  approach?:'left'|'right',
   celebrate?:boolean, tag?:boolean,
   hit?:Swing, feet?:number, freeSwing?:number, progress?:number, turnTime?:number, landing?:number,
   reduced?:boolean
@@ -56,7 +57,7 @@ export function drawPlayer(c:Ctx,p:Player,id:number,t:number,motion:PlayerMotion
   }
   presentation[p.hero??'storm'].draw(c,p,t,{
     id,feet,age:overheadAge(motion),hit,progress,height:p.height,vy:p.vy,
-    landing:motion.landing,freeSwing,reduced
+    landing:motion.landing,approach:motion.approach,freeSwing,reduced
   })
   c.restore()
   if(tag){

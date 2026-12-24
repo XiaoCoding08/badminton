@@ -1,7 +1,7 @@
 import type {Swing} from '../../client/impact.ts'
 
 export type BodyMotion={id:number,feet?:number,progress:number,height:number,vy:number,
-  age?:number,hit?:Swing,landing?:number}
+  age?:number,hit?:Swing,landing?:number,approach?:'left'|'right'}
 
 export function frame(sheet:string,left:number,top:number,right:number,bottom:number,
   root:number,floor:number,unit:number,tipX?:number,tipY?:number,angle=0){

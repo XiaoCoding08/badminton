@@ -9,7 +9,7 @@
 | 角色 | 草图 | 待机 | 奔跑 | 地面击球 | 跳杀 |
 | --- | --- | --- | --- | --- | --- |
 | 天才机械师 | [原画](engineer/assets/drafts/) | [4](engineer/assets/sprites/engineer-idle.png) | [16](engineer/assets/sprites/engineer-run.png) | [24](engineer/assets/sprites/engineer-ground.png) | [36](engineer/assets/sprites/engineer-smash.png) |
-| 幻牌魔术师 | [原画](magician/assets/drafts/) | [1](magician/assets/sprites/magician-idle.png) | [16](magician/assets/sprites/magician-run.png) | [24](magician/assets/sprites/magician-ground.png) | [35](magician/assets/sprites/magician-smash.png) |
+| 幻牌魔术师 | [原画](magician/assets/drafts/) | [1](magician/assets/sprites/magician-idle.png) | [16](magician/assets/sprites/magician-run.png) | [24](magician/assets/sprites/magician-ground.png) | [36](magician/assets/sprites/magician-smash.png) |
 | 雷霆帝君 | [原画](storm/assets/drafts/) | [1](storm/assets/sprites/storm-idle.png) | [32](storm/assets/sprites/storm-run.png) | [28](storm/assets/sprites/storm-ground.png) | [47](storm/assets/sprites/storm-smash.png) |
 
 机械师的[游戏版跳杀](engineer/smash.ts)取自[骨骼 V2](../motion/engineer/逐帧对照.html)。53 帧预览的第 30 帧对应游戏 36 格图集的第 22 格，实战按触点从第 22～25 格中选择。第 32 格开始落地，第 36 格切回预备。喷焰已经画进图集，游戏只负责场地位移和跳跃高度。
@@ -47,6 +47,10 @@
 2. 按原比例并排看待机、跑步、起跳、挥击和落地。先比护目镜到下巴、背包宽度和靴长，再检查脚底位置。屈膝、抬臂和马尾摆动都会改变外框高度。用同一个比例校准一段素材，在导出时连同掌心坐标一起换算。
 3. `npm run sprites` 会对机械师的几个阶段做[尺寸检查](../scripts/sprite-scale.ts)。以非透明像素面积中位数的平方根估算大小。起跳与跑步相差超过 5% 时停止导出，跳杀前 6 帧也会逐帧检查。这个估算会受肢体遮挡影响。
 4. 导出后逐个检查 `previews/characters/<角色 ID>-scale.png`。每个角色的对照图都按图集原尺寸绘制，标号是各自动作内的帧序。最后在「助跑跳杀」用 0.25× 复查落脚、离地和触球。
+
+### 魔术师骨骼图集
+
+在能加载 `@napi-rs/canvas` 的 Node.js 24+ 环境中运行 `node motion/magician/game.cjs`，再运行 `npm run sprites -- magician`。[动作表](magician/clips.ts)记录游戏格序。[制作脚本](../motion/magician/game.cjs)直接采样四个动作，生成 `magician/assets/drafts/magician-rig-*.png` 与[裁边和拍面数据](magician/rig.ts)。助跑制动、发球和救球共用同一三视图。旧 WebP 草图仅供对照。
 
 ### 机械师骨骼图集
 

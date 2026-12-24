@@ -25,13 +25,13 @@ try{
       tops[name]=Math.round((f.top-f.floor)*3/f.unit)/3
     }
     outputs.set(root(id)+'tips.ts',header+
-      'export const tips:Partial<Record<string,{x:number,y:number,angle:number}>>='+JSON.stringify(tips,null,2)+'\n'+
+      'export const tips:Partial<Record<string,{x:number,y:number,angle:number'+(id==='magician'?',reach:number':'')+'}>>='+JSON.stringify(tips,null,2)+'\n'+
       (id==='magician'?'export const tops:Record<string,number>='+JSON.stringify(tops,null,2)+'\n':''))
   }
   const bundle=await build({entryPoints:['scripts/bake.ts'],bundle:true,write:false,target:'es2022'})
   for(const id of heroes){
     const dir=root(id)+'assets/',source=dir+'drafts/',out=dir+'sprites/'
-    const images=readdirSync(source).filter(f=>id!=='engineer'||f.startsWith('engineer-rig-')).filter(f=>/\.(webp|png)$/.test(f)).map(file=>{
+    const images=readdirSync(source).filter(f=>id==='storm'||f.startsWith(id+'-rig-')).filter(f=>/\.(webp|png)$/.test(f)).map(file=>{
       if(!file.startsWith(id+'-')||!/^[a-z0-9-]+[.](webp|png)$/.test(file))throw Error('Unexpected draft name '+file)
       const key=file.slice(id.length+1,file.lastIndexOf('.'))
       return '<img id="'+key+'" src="data:image/'+file.split('.').pop()+';base64,'+readFileSync(source+file).toString('base64')+'">'
