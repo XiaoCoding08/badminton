@@ -83,12 +83,12 @@ test('only a clean smash spends a full meter, before earning this shot’s point
   assert.equal(m.ball.skill,null)
   receive(m,0)
   assert.equal(m.ball.skill,'engineer')
-  assert.equal(p.rage,10)
+  assert.equal(p.rage,11)
   assert.equal(p.pursuit,false)
   assert.equal(p.cutIn,0)
   while(m.phase==='play')m.step(idle)
   assert.equal(p.pursuit,false)
-  assert.equal(p.rage,18)
+  assert.equal(p.rage,19)
 })
 
 test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
@@ -105,7 +105,7 @@ test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
     receive(m,i)
     assert.equal(m.ball.followUp,true)
     assert.equal(m.ball.skill,'engineer')
-    assert.equal(p.rage,20)
+    assert.equal(p.rage,22)
     assert.equal(p.pursuit,false)
     assert.equal(p.cutIn,CUT_IN_TICKS)
     assert.equal(m.events.filter(e=>e==='awaken').length,1)
@@ -265,7 +265,7 @@ test('a guest replays the mechanical smash and knockback without a second charge
     for(const p of [host,guest])if(p.state.players[0].knock)seen.add(p.side)
   }
   assert.equal(seen.size,2)
-  assert.equal(host.state.players[1].rage,10)
+  assert.equal(host.state.players[1].rage,11)
   assert.equal(host.state.players[1].pursuit,true)
   // The guest renders several ticks behind the host at this latency.
   assert.ok(guest.state.players[0].slow>0)
@@ -294,7 +294,7 @@ test('both peers see exactly one free cannon after a deep return despite delayed
           seen[peer.side]++
           assert.equal(m.rally,4)
           assert.equal(m.ball.followUp,true)
-          assert.equal(m.players[attacker].rage,20)
+          assert.equal(m.players[attacker].rage,22)
         }
         if(!peer.side)history.set(peer.tick,structuredClone(m.players))
       }

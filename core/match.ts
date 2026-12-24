@@ -2,7 +2,7 @@ import {deckState,deal,spend,toss,warp,isJoker,RELAY_TICKS,relayBonus} from '../
 import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
 import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY,JUMP_GRAVITY} from './constants.ts'
-import {tickStorm,stormState,thunderGain,startField,turnFactor,JUDGMENT_SPEED,type Zone} from '../characters/storm/skill.ts'
+import {tickStorm,stormState,thunderGain,startField,shockPercent,JUDGMENT_SPEED,type Zone} from '../characters/storm/skill.ts'
 import {applyKnockback,fireCannon,OVERDRIVE} from '../characters/engineer/skill.ts'
 
 export * from './constants.ts'
@@ -152,7 +152,8 @@ export class Match {
         }
         const card=p.hero==='magician'?spend(p):undefined
         if(card==='N')b.skill='magician'
-        this.gain(p,6+(perfect?4:block?6:0))
+        const base=p.hero==='magician'?5:7
+        this.gain(p,base+(perfect?4:block?6:0))
         if(card&&isJoker(card)){
           toss(b,p,card==='B')
           if(b.blackGold){
@@ -334,7 +335,7 @@ export class Match {
         continue
       }
       const limit = this.phase==='ready' && i===this.server ? 69 : 21
-      p.x = clamp(p.x + p.run*speed*turnFactor(p)*STEP + recoil, i ? NET+limit : 24, i ? 456 : NET-limit)
+      p.x = clamp(p.x + p.run*speed*(1-shockPercent(p.shockStacks)/100)*STEP + recoil, i ? NET+limit : 24, i ? 456 : NET-limit)
       if (input.jump && p.height === 0 && !p.recovery) {
         p.vy = 277
         this.events.push('jump')

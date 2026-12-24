@@ -99,7 +99,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v11',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v13',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -169,6 +169,20 @@ test('clients using manual card selection cannot join an automatic-card match',a
 test('clients that hold jokers on ground K cannot join a J/K joker match',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v10',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients with the old shared return charge rate cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v11',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients using the old reversal penalty cannot join stacking lightning matches',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v12',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

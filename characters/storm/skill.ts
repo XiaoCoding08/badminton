@@ -4,17 +4,18 @@ import type {Skill} from '../skill.ts'
 
 export const FIELD = Math.round(8 / REAL_STEP)
 export const WARNING = Math.round(.55 / REAL_STEP)
-export const MAGNET = Math.round(5 / REAL_STEP)
-export const TURN = Math.round(.30 / REAL_STEP)
+export const SHOCK_TICKS = Math.round(3 / REAL_STEP)
+export const MAX_SHOCK = 3
+export const shockPercent = (stacks:number)=>stacks*10
 export const FLASH = Math.round(.24 / REAL_STEP)
 export const JUDGMENT_SPEED = 1.2
 export const RADIUS = 32, JUDGMENT_RADIUS = 44
 export type Zone = {target:Side,x:number,left:number,id:number,radius:number,hit?:boolean}
 
 // Flat fields keep rollback snapshots independent. Only the emperor can own
-// a field, but any defender can be magnetized, including another emperor.
+// a field, but any defender can be slowed, including another emperor.
 export const stormState=()=>({
-  field:0, judgmentReady:false, lastLane:0, magnet:0, magnetDir:0, turnSlow:0
+  field:0, judgmentReady:false, lastLane:0, shockTicks:0, shockStacks:0
 })
 
 export function thunderGain(p:Player,depth:number,perfect:boolean){
@@ -34,32 +35,19 @@ export function startField(p:Player){
 export function tickStorm(match:Match){
   for(const p of match.players){
     if(p.field&&--p.field===0)p.judgmentReady=false
-    if(p.magnet&&--p.magnet===0)p.magnetDir=0
-    if(p.turnSlow)p.turnSlow--
+    if(p.shockTicks&&--p.shockTicks===0)p.shockStacks=0
   }
   for(const zone of match.zones){
     if(--zone.left!==0)continue
     const target=match.players[zone.target]
     zone.hit=Math.abs(target.x-zone.x)<=zone.radius
-    if(zone.hit&&!target.turnSlow){
-      if(!target.magnet)target.magnetDir=Math.sign(target.run)
-      target.magnet=MAGNET
+    if(zone.hit){
+      target.shockStacks=Math.min(MAX_SHOCK,target.shockStacks+1)
+      target.shockTicks=SHOCK_TICKS
     }
     match.events.push(zone.hit?'shock':'strike')
   }
   if(match.zones.length)match.zones=match.zones.filter(z=>z.left > -FLASH)
-}
-
-export function turnFactor(p:Player){
-  if(p.magnet&&p.run){
-    const dir=Math.sign(p.run)
-    if(!p.magnetDir)p.magnetDir=dir
-    else if(dir!==p.magnetDir){
-      p.magnet=p.magnetDir=0
-      p.turnSlow=TURN
-    }
-  }
-  return p.turnSlow ? .4 : 1
 }
 
 export const skill:Skill={

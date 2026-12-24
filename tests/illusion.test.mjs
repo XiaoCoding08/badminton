@@ -156,7 +156,7 @@ test('edge hits, normal and perfect smashes keep the front card and have no deco
     assert.equal(m.ball.quality,ahead<0?'weak':ahead===1?'normal':'perfect')
     assert.equal(m.ball.skill,null)
     assert.equal(p.hand,'NJ')
-    assert.equal(p.rage,ahead===15?77:73)
+    assert.equal(p.rage,ahead===15?76:72)
     assert.deepEqual(illusions(m.ball),[])
     assert.equal(illusionOpacity(m.ball),0)
   }

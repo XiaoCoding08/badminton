@@ -22,7 +22,11 @@ import type {Hero,Lineup} from '../characters/registry'
 import {drawLaunchRing,drawSonicBoom} from './sonicBoom'
 import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,type Impact,type Strike} from './impact'
 
-const status=(p:Match['players'][number])=>p.field?Math.ceil(p.field*REAL_STEP*10):p.stun?'stun':p.knock?'knock':p.slow?'slow':''
+// Corrections can change a hand or an opportunity without a new hit event.
+function status(p:Match['players'][number]){
+  const warning=p.stun?'stun':p.knock?'knock':p.slow?'slow':''
+  return [warning,Math.ceil(p.field*REAL_STEP*10),p.judgmentReady,p.pursuit,p.rage,p.hand,p.jokers].join('|')
+}
 
 function net(c:Ctx){
   oval(c,NET,FLOOR+3,10,2,'#177266')
@@ -224,7 +228,7 @@ export class Court extends Phaser.Scene {
       const conceal=remote||this.partner&&p.side===1
       // The hand clears the racket even when this warp has no portrait.
       const actor=relay&&(warping||b.ticks<17)?{...visible,hand:''}:
-        conceal&&p.hand?{...visible,hand:'?'.repeat(p.hand.length)}:visible
+        conceal&&p.hand?{...visible,hand:'?'}:visible
       const body=()=>drawPlayer(c,actor,id,this.elapsed,{
         celebrate:finished&&p.side===m.server,tag:!practice&&m.phase==='ready'&&!p.cutIn,
         hit:swing??step.followThrough,landing:step.landing,turnTime:warping&&p.height?(b.ticks-RELAY_TICKS)*STEP:step.turnTime,approach:step.approach,

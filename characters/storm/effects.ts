@@ -1,5 +1,5 @@
 import {FLOOR,NET,REAL_STEP,type Match,type Player} from '../../core/match'
-import {WARNING,FLASH,FIELD,MAGNET,TURN,JUDGMENT_RADIUS} from './skill'
+import {WARNING,FLASH,FIELD,SHOCK_TICKS,MAX_SHOCK,shockPercent,JUDGMENT_RADIUS} from './skill'
 import {box,line,oval,sprite,surface,type Ctx} from '../../client/pixels'
 import type {Perspective} from '../../client/perspective'
 
@@ -187,23 +187,24 @@ export function stormScene(c:Ctx,m:Match,view:Perspective,t:number,reduced:boole
 
 export function shockFeedback(c:Ctx,m:Match,view:Perspective,t:number,reduced:boolean){
   for(const p of m.players){
-    if(!p.magnet&&!p.turnSlow)continue
+    if(!p.shockTicks)continue
     const x=Math.round(view.x(p.x)),y=FLOOR-Math.round(p.height)
-    const left=p.turnSlow?p.turnSlow/TURN:p.magnet/MAGNET
+    const left=p.shockTicks/SHOCK_TICKS
     const seed=reduced?1:Math.floor(t*9)
-    const col=p.turnSlow?'#ffa041':'#80ebff'
+    const col=p.shockStacks===MAX_SHOCK?'#ffab58':p.shockStacks===2?'#fff19b':'#80ebff'
     c.save()
     for(const dir of [-1,1]){
       bolt(c,x+dir*13,y-36,x+dir*20,y-12,dir+seed,col,2)
       bolt(c,x+dir*20,y-12,x+dir*6,y,dir-seed,col,2)
     }
-    const cx=Math.min(451,Math.max(29,x))
-    box(c,cx-23,FLOOR+17,46,16,dark)
-    box(c,cx-21,FLOOR+30,Math.ceil(42*left),2,col)
+    // Leave the centre clear for shot feedback even when both players rush the net.
+    const cx=x<NET?Math.max(31,Math.min(x,NET-69)):Math.min(449,Math.max(x,NET+69))
+    box(c,cx-29,FLOOR+17,58,16,dark)
+    box(c,cx-27,FLOOR+30,Math.ceil(54*left),2,col)
     c.font='900 9px "PingFang SC","Microsoft YaHei",sans-serif'
     c.textAlign='center'
     c.fillStyle=col
-    c.fillText(p.turnSlow?'换向减速':'磁化 '+Math.ceil(p.magnet*REAL_STEP)+'s',cx,FLOOR+27)
+    c.fillText(p.shockStacks+'层 减速'+shockPercent(p.shockStacks)+'%',cx,FLOOR+27)
     c.restore()
   }
 }

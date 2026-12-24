@@ -1,5 +1,6 @@
 import {FLOOR,CUT_IN_TICKS,REAL_STEP,type Match,type Player} from '../core/match'
 import judgmentUrl from '../characters/storm/assets/highlights/judgment.png'
+import finaleUrl from '../characters/magician/assets/highlights/grand-finale.png'
 import overdriveUrl from '../characters/engineer/assets/highlights/overdrive.png'
 import {heroes,type Hero} from '../characters/registry'
 import {surface,type Ctx} from './pixels'
@@ -9,6 +10,7 @@ import {mix} from '../characters/common/jump'
 
 const illustrations={
   storm:{url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT',name:'神罚降临'},
+  magician:{url:finaleUrl,x:.69,y:.55,title:'GRAND FINALE',name:'压轴演出'},
   engineer:{url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE',name:'火力全开'}
 }
 const images:Partial<Record<Hero,HTMLImageElement>>={}
@@ -18,13 +20,10 @@ type Caster=Pick<Player,'side'|'x'|'height'|'facing'>
 // Decode alone doesn't warm the scaled image, glyphs or shadow passes.
 // Exercise the same drawing path offscreen without firing a match event.
 async function warmHighlight(hero:Hero,detail:number){
-  let image:HTMLImageElement|undefined
-  if(hero!=='magician'){
-    image=new Image()
-    image.decoding='async'
-    image.src=illustrations[hero].url
-    try{await image.decode()}catch{image=undefined}
-  }
+  let image:HTMLImageElement|undefined=new Image()
+  image.decoding='async'
+  image.src=illustrations[hero].url
+  try{await image.decode()}catch{image=undefined}
   const c=surface(364*detail,192*detail)
   c.scale(detail,detail)
   const p:Caster={side:0,facing:1,x:110,height:55}
@@ -35,7 +34,7 @@ async function warmHighlight(hero:Hero,detail:number){
     try{(await createImageBitmap(c.canvas)).close()}catch{/* Optional warm-up. */}
   }
   if(image)images[hero]=image
-  else if(hero!=='magician')prepared.delete(hero) // Retry on the next selection.
+  else prepared.delete(hero) // Retry on the next selection.
 }
 
 export function prepareHighlight(hero:Hero,detail:number){
@@ -63,7 +62,7 @@ function progress(ticks:number){
 // separately so both players read correctly in the guest's mirrored view.
 function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=images[hero]){
   const judgment=hero==='storm'
-  const special=hero==='magician'?null:illustrations[hero]
+  const special=illustrations[hero]
   const art=dedicated??document.getElementById(hero+'Art') as HTMLImageElement
   const {x,y,zoom,ink}=heroes[hero].portrait
   const accent=judgment||hero==='magician'?'#ffda7a':heroes[hero].color
@@ -93,7 +92,7 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
     const width=span*(1-.07*t)
     c.translate(eye-32*(1-enter),0)
     c.imageSmoothingEnabled=true
-    if(dedicated&&special){
+    if(dedicated){
       c.drawImage(art,-width*special.x,-width*special.y/3,width,width/3)
     }else{
       const k=zoom*width/fullSpan
@@ -129,10 +128,10 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   c.shadowBlur=8
   c.fillStyle=accent
   c.font='bold '+mix(7,6,shared)+'px Georgia, serif'
-  c.fillText((p.side+1)+'P   /   '+(special?.title??'GRAND FINALE'),0,-10)
+  c.fillText((p.side+1)+'P   /   '+special.title,0,-10)
   c.fillStyle='#fffcee'
   c.font='900 '+mix(28,21,shared)+'px "Songti SC","STSong",serif'
-  c.fillText(special?.name??'压轴演出',0,mix(18,13,shared))
+  c.fillText(special.name,0,mix(18,13,shared))
   c.restore()
   c.strokeStyle=accent
   c.lineWidth=1.6

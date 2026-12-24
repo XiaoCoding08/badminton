@@ -1,6 +1,6 @@
 import { FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
 import {cardCount,RELAY_TICKS} from '../characters/magician/cards.ts'
-import {FIELD,MAGNET,TURN,RADIUS,JUDGMENT_RADIUS} from '../characters/storm/skill.ts'
+import {FIELD,SHOCK_TICKS,MAX_SHOCK,RADIUS,JUDGMENT_RADIUS} from '../characters/storm/skill.ts'
 import {contactTicks,strikeFor} from '../core/impact.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
 
@@ -106,7 +106,7 @@ function validState(m:OnlineState) {
     typeof p.pursuit==='boolean'&&(!p.pursuit||p.hero==='engineer'&&p.side!==m.last&&m.phase==='play')&&
     ticks(p.field,FIELD)&&typeof p.judgmentReady==='boolean'&&(!p.judgmentReady||p.field>0)&&
     (!p.field||p.hero==='storm'&&p.rage===0)&&[-1,0,1].includes(p.lastLane)&&
-    ticks(p.magnet,MAGNET)&&[-1,0,1].includes(p.magnetDir)&&ticks(p.turnSlow,TURN)&&
+    ticks(p.shockTicks,SHOCK_TICKS)&&ticks(p.shockStacks,MAX_SHOCK)&&(p.shockTicks===0)===(p.shockStacks===0)&&
     Number.isInteger(p.points) && p.points>=0 && p.points<=WIN_SCORE &&
     [p.run,p.vy,p.height,p.x,p.angle,p.swing,p.buffer,p.recovery].every(Number.isFinite) &&
     p.x>=0 && p.x<=480 && p.height>=0 && p.height<=100)
