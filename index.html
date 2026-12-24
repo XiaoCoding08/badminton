@@ -74,8 +74,8 @@
       <span>最佳 <b>0</b></span>
     </div>
     <div id="meters" hidden>
-      <div><strong></strong><span></span><i></i></div>
-      <div><strong></strong><span></span><i></i></div>
+      <div><strong></strong><span></span><i></i><small hidden><b></b><b></b><b></b></small></div>
+      <div><strong></strong><span></span><i></i><small hidden><b></b><b></b><b></b></small></div>
     </div>
     <button id="latency" hidden title="联机诊断 (N)" aria-keyshortcuts="N" aria-controls="networkPanel" aria-expanded="false"></button>
     <section id="titleScreen" aria-label="羽球对决 主菜单">
@@ -119,6 +119,7 @@
         <p id="skillText"></p>
         <div class="skillControls">
           <span id="manualSkill">充满后按 <kbd id="ultimateKey"></kbd> 释放</span>
+          <span id="cardSkill" hidden></span>
           <span id="passiveSkill" hidden>被动 · 充满后自动强化扣杀</span>
           <span id="cpuSkill" hidden>电脑自动释放</span>
           <label id="fullOption"><input type="checkbox" id="fullRage">开局充能 100%</label>

@@ -1,5 +1,6 @@
 import { empty, FLOOR, STEP, type Input, type Match, type Shot } from './match.ts'
 import {heroes} from '../characters/registry.ts'
+import {isJoker} from '../characters/magician/cards.ts'
 
 const decoys=(b:Match['ball'])=>b.skill?heroes[b.skill].ability.decoys:undefined
 
@@ -38,7 +39,8 @@ export class Partner {
     const predict = (t:number) => b.x + b.vx*(1-Math.exp(-b.drag*t))/b.drag
     const deep = predict(time) > 395
     const loose = b.quality==='weak'
-    const attack = (deep || loose) && !b.smash && this.random() < cfg.jump*(loose ? 2 : 1)
+    const joker = isJoker(m.players[1].hand[0])
+    const attack = !joker && (deep || loose) && !b.smash && this.random() < cfg.jump*(loose ? 2 : 1)
     const first = m.rally === 1
     const fast = b.smash && b.quality==='perfect'
     const pressure = first ? .35 : fast ? 1.7 : b.smash ? 1.45 : deep ? 1 : 1.15
@@ -48,7 +50,7 @@ export class Partner {
     this.decoy=undefined
     const ghosts=decoys(b)?.positions(b)??[]
     if(ghosts.length&&this.random()<(this.level==='easy'?.85:this.level==='normal'?.62:.38)){
-      this.decoy=ghosts[this.random()<.5?0:1].landing+12
+      this.decoy=ghosts[0].landing+12
     }
     // Late reads and inaccurate footwork make fast returns harder to reach.
     this.swingAt = Math.max(this.reactAt, time-lead + (this.random()*1.6-.45)*cfg.timing*pressure)
@@ -56,7 +58,8 @@ export class Partner {
     const practice = this.level==='easy'
     // The same jump can end in a smash or a short slice. A player camping
     // deep is more likely to be drawn to the net.
-    if(attack){
+    if(joker)this.shot='clear'
+    else if(attack){
       const shortChance = m.players[0].x < 105 ? .65 : m.players[0].x > 140 ? .15 : .35
       this.shot = this.random() < shortChance ? 'drop' : 'clear'
     } else {
@@ -67,6 +70,8 @@ export class Partner {
   }
 
   input(m: Match): Input {
+    // Wait for the automatic smash before planning the incoming trajectory.
+    if(m.phase==='play'&&m.ball.relay&&!m.ball.smash)return empty()
     if (m.phase !== this.phase || m.rally !== this.rally) {
       this.phase = m.phase
       this.rally = m.rally
@@ -86,7 +91,7 @@ export class Partner {
     const dir = Math.abs(distance)<2 ? 0 : Math.sign(distance)*levels[this.level].speed
     const input: Input = {dir}
     const cpu=m.players[1]
-    if(receiving&&cpu.hero!=='engineer'&&cpu.rage===100&&!cpu.charges&&!cpu.stun)input.ultimate=true
+    if(receiving&&!cpu.stun&&cpu.hero==='storm'&&cpu.rage===100)input.ultimate=true
     // A capable partner can sidestep a telegraph, then return to the shot.
     if(this.level!=='easy'){
       const warning=m.zones.find(z=>z.target===1&&z.left>0&&z.left<52)
@@ -102,7 +107,7 @@ export class Partner {
     if (receiving && this.elapsed>=this.swingAt) {
       input.shot = this.shot
       // Read the opponent again at contact, after they have had time to move.
-      if(this.level!=='easy' && m.rally>1 && !m.ball.smash){
+      if(!isJoker(cpu.hand[0]) && this.level!=='easy' && m.rally>1 && !m.ball.smash){
         const x=m.players[0].x
         if(x<90 && this.random()<.75)input.shot='drop'
         if(x>154 && this.random()<.75)input.shot='clear'

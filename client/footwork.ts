@@ -1,11 +1,12 @@
 import {settleDuration} from '../characters/engineer/smash.ts'
-import {FLOOR,type Player,type Match} from '../core/match.ts'
+import {FLOOR,JUMP_GRAVITY,type Player,type Match} from '../core/match.ts'
 import {groundEnd} from '../characters/common/ground.ts'
 import {groundLead,liftLead} from '../characters/engineer/ground.ts'
-import {liftLead as magicianLiftLead} from '../characters/magician/animation.ts'
+import {leadingBoot,liftLead as magicianLiftLead} from '../characters/magician/animation.ts'
 import {overheadAge,overheadHit} from '../characters/common/overhead.ts'
 import {landingDuration} from '../characters/common/jump.ts'
 import {heavy,type Swing} from './impact.ts'
+import type {RunEdge} from '../characters/common/frames.ts'
 
 // Anticipate a descending overhead in court coordinates, before mirroring.
 // Stop short of the forward swing until a shot actually connects.
@@ -73,6 +74,8 @@ function prepare(m:Match,side:Player['side']){
 export class Footwork {
   private x?:number
   private distance=0
+  runEdge?:RunEdge
+  private stoppedAt=0
   get progress(){return (this.distance%12)/12}
   private airborne=false
   approach?:'left'|'right'
@@ -101,18 +104,22 @@ export class Footwork {
     }
     this.pointStart??=t
     const age=t-this.pointStart
-    const height=p.height>0?Math.max(0,p.height+p.vy*age-357.5*age*age):0
-    return {...p,height,vy:height?p.vy-715*age:0,run:0,buffer:0,swing:0,recovery:0}
+    const height=p.height>0?Math.max(0,p.height+p.vy*age-JUMP_GRAVITY*age*age/2):0
+    return {...p,height,vy:height?p.vy-JUMP_GRAVITY*age:0,run:0,buffer:0,swing:0,recovery:0}
   }
 
   pose(p:Player,t:number,hit?:Swing,match?:Match){
+    // Only consecutive, uninterrupted footwork can play a stop. A swing,
+    // jump or stun takes priority and drops the previous run immediately.
+    const previousRun=this.runEdge
+    this.runEdge=undefined
     const delta=this.x===undefined?0:(p.x-this.x)*p.facing
     this.x=p.x
     const landingEnd=p.hero==='engineer'?settleDuration:landingDuration
     const air=p.height>0
     if(this.airborne!==air){
-      this.approach=air&&p.hero==='magician'&&t<this.stepUntil&&delta>=0
-        ?((this.distance+18)%96<48?'right':'left'):undefined
+      this.approach=air&&p.hero==='magician'&&t<this.stepUntil&&delta>=0&&(previousRun?.travel??0)>=4
+        ?leadingBoot(this.distance):undefined
       this.dust={x:p.x,t,small:false}
       this.returned=false
       if(air){
@@ -274,8 +281,19 @@ export class Footwork {
       return 10
     }
     if(p.recovery>.16||t-this.landed<(moving?.04:.086))return 15
-    if(moving&&!p.recovery)return stride
+    if(moving&&!p.recovery){
+      if(p.hero==='magician'){
+        const travel=previousRun?.stopAge===undefined?(previousRun?.travel??0):0
+        this.runEdge={travel:travel+Math.abs(delta),phase:this.distance}
+      }
+      return stride
+    }
     if(p.recovery>0||t-this.landed<.15)return 9
+    if(previousRun&&p.hero==='magician'&&!p.cutIn){
+      if(previousRun.stopAge===undefined)this.stoppedAt=t
+      const stopAge=t-this.stoppedAt
+      if(stopAge<.1)this.runEdge={...previousRun,stopAge}
+    }
     return 8
   }
 }

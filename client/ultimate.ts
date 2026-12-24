@@ -65,8 +65,8 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   const judgment=hero==='storm'
   const special=hero==='magician'?null:illustrations[hero]
   const art=dedicated??document.getElementById(hero+'Art') as HTMLImageElement
-  const {x,y,zoom,title,ink}=heroes[hero].portrait
-  const accent=judgment?'#ffda7a':heroes[hero].color
+  const {x,y,zoom,ink}=heroes[hero].portrait
+  const accent=judgment||hero==='magician'?'#ffda7a':heroes[hero].color
   // Scale the frame and portrait together. Jumping only moves the strip up.
   const fullSpan=348,span=mix(fullSpan,239,shared),eye=span*.7
   const enter=1-(1-clamp(t/.16))**3,exit=clamp((t-.65)/.34)**2
@@ -129,10 +129,10 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   c.shadowBlur=8
   c.fillStyle=accent
   c.font='bold '+mix(7,6,shared)+'px Georgia, serif'
-  c.fillText((p.side+1)+'P   /   '+(special?.title??title),0,-10)
+  c.fillText((p.side+1)+'P   /   '+(special?.title??'GRAND FINALE'),0,-10)
   c.fillStyle='#fffcee'
   c.font='900 '+mix(28,21,shared)+'px "Songti SC","STSong",serif'
-  c.fillText(special?.name??heroes[hero].skill,0,mix(18,13,shared))
+  c.fillText(special?.name??'压轴演出',0,mix(18,13,shared))
   c.restore()
   c.strokeStyle=accent
   c.lineWidth=1.6
@@ -164,7 +164,7 @@ function awaken(c:Ctx,p:Caster,hero:Hero,t:number){
   glow.addColorStop(0,'#fffbe6')
   glow.addColorStop(.48,color+'cb')
   glow.addColorStop(1,color+'00')
-  c.globalAlpha*=pulse
+  c.globalAlpha*=pulse*(hero==='magician'?.58*clamp((t-.45)/.12):1)
   c.fillStyle=glow
   c.fillRect(-58,-58,116,116)
   c.shadowBlur=7

@@ -11,31 +11,31 @@ const contact=p=>p>=1&&p<=5
 // Ankle x, toe clearance and boot pitch. From contact through push-off,
 // subtract exactly one distance step per pose, pivoting on the forefoot.
 const airborne=[
- [13.4,4.2,-8],null,null,null,null,null,
- [-14.2,1,51],[-17,3.1,63],[-18,5.7,71],[-16.9,7.8,77],
- [-13.4,9,76],[-8.3,9,67],[-2.5,7.6,49],[3.6,6.8,27],
- [9.2,6.3,8],[12.7,5.9,-4]
+ [12.8,3.4,-7],null,null,null,null,null,
+ [-14.6,1.3,50],[-16.9,4.5,64],[-17.5,7.5,73],[-15.8,10,78],
+ [-12.8,10.7,74],[-8.6,10.5,63],[-3.1,9.4,46],[3.3,8,24],
+ [8.9,6.4,5],[12.4,5.2,-5]
 ]
 function foot(p){
  if(!contact(p))return airborne[p]
  const pitch=[0,0,2,16,38][p-1]
  const [x]=plantedFeet(pitch)
- return [x+15.5-advance*(p-1),0,pitch]
+ return [x+14.8-advance*(p-1),0,pitch]
 }
-const height=[29.75,28.28,27.05,26.65,27.28,28.5,29.55,30.08]
-const lean=[14,15,16,17,17,16,15,14]
-const cape=[36,40,44,45,41,36,32,32]
-const tail=[24,30,35,39,39,34,28,24]
+const height=[29.25,27.9,26.75,26.5,27.15,28.35,29.35,29.8]
+const shift=[0,-.22,-.45,-.32,.12,.38,.28,.1]
+const lean=[12,14,16,18,18,16,14,12]
+const cape=[34,39,45,48,46,40,34,31]
+const tail=[21,25,32,40,44,41,33,25]
 function skeleton(f){
  const i=wrap(f-1),k=i%8,a=i*Math.PI/8
- const lead=Math.cos(a-.24),swing=Math.cos(a-.49)
- // As the right leg reaches, the left shoulder leads. Keep the racket
- // arm compact in front of the waist while the free arm balances it.
- const body=[0,height[k],lean[k],.63*lead,-.26-.29*lead,
-   [0,1,2,2,2,1,0,-1][k],cape[k],tail[k]]
- // The free elbow opens slightly as the glove passes under the handle.
- const arms=[116-40*lead,67-40*swing-3*Math.cos(2*a-1),
-   97+17*lead,10+11*swing,-22+4*Math.cos(a-.68),.99]
+ // The hips lead the counterturn. The elbows reverse before the gloves,
+ // then the racket head settles last, keeping the gaze level.
+ const body=[shift[k],height[k],lean[k],.69*Math.cos(a-.08),-.26-.34*Math.cos(a-.34),
+   [0,1,2,2,1,0,-1,-1][k],cape[k],tail[k]]
+ const arms=[119-39*Math.cos(a-.12),60-37*Math.cos(a-.68)+17*Math.sin(a-.25)**2,
+   95+19*Math.cos(a-.20),7+11*Math.cos(a-.95)+3*Math.cos(2*a-1.65),
+   -20+6.6*Math.cos(a-1.32)+2.5*Math.cos(2*a-1.45),.99]
  const s=solve(f,body,arms,[...foot(i),...foot(wrap(i+8))])
  s.running=true
  s.support=contact(i)?'right':contact(wrap(i+8))?'left':null

@@ -1,4 +1,5 @@
 import { FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
+import {cardCount,RELAY_TICKS} from '../characters/magician/cards.ts'
 import {FIELD,MAGNET,TURN,RADIUS,JUDGMENT_RADIUS} from '../characters/storm/skill.ts'
 import {contactTicks,strikeFor} from '../core/impact.ts'
 import {isHero, type Lineup} from '../characters/registry.ts'
@@ -82,6 +83,10 @@ function validState(m:OnlineState) {
     (z.radius===RADIUS||z.radius===JUDGMENT_RADIUS)&&(z.hit===undefined||typeof z.hit==='boolean')))return false
   if(m.ball.skill!==null&&!isHero(m.ball.skill))return false
   if(!ticks(m.ball.ticks,1200)||!Number.isFinite(m.ball.duration)||m.ball.duration<0||m.ball.duration>5)return false
+  if(typeof m.ball.blackGold!=='boolean'||(m.ball.blackGold&&!m.ball.relay))return false
+  if(typeof m.ball.relay!=='boolean'||m.ball.relay&&(
+    m.players[m.last]?.hero!=='magician'||m.ball.skill!==null||m.ball.drop||m.ball.defence||
+    m.ball.quality!=='normal'||(m.ball.smash?!m.ball.path:m.ball.ticks>=RELAY_TICKS)))return false
   const path=m.ball.path
   if(path!=null&&(!m.ball.smash||!(m.ball.duration>0)||!(m.ball.drag>0)||
     !Number.isFinite(path.startY)||path.startY<0||path.startY>FLOOR-3||
@@ -91,10 +96,13 @@ function validState(m:OnlineState) {
   if(m.ball.skill==='engineer'&&m.ball.smash!==true)return false
   if(typeof m.ball.followUp!=='boolean'||m.ball.followUp&&
     (m.ball.skill!=='engineer'||m.ball.quality!=='perfect'))return false
-  if(m.ball.skill==='magician'&&(m.ball.duration<.1||m.ball.drag<.1||m.ball.drag>5||!m.ball.vx))return false
+  if(m.ball.skill==='magician'&&(m.ball.smash||m.ball.duration<.1||m.ball.drag<.1||m.ball.drag>5||!m.ball.vx))return false
   if(![m.ball.x,m.ball.y,m.ball.vx,m.ball.vy,m.ball.drag,m.ball.gravity,m.delay].every(Number.isFinite))return false
   return m.players.every((p,i)=>p && p.side===i && p.facing===(i?-1:1) &&
-    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,100)&&ticks(p.charges,p.hero==='magician'?3:0)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.cutIn,CUT_IN_TICKS) &&
+    (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,100)&&typeof p.hand==='string'&&/^[JNB]{0,3}$/.test(p.hand)&&
+    ticks(p.jokers,p.hero==='magician'?2:0)&&p.hand.indexOf('B')===p.hand.lastIndexOf('B')&&
+    p.hand.length===(p.hero==='magician'?cardCount(p.rage):0)&&
+    ticks(p.misses,4)&&ticks(p.draws,0xffffffff)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.cutIn,CUT_IN_TICKS) &&
     typeof p.pursuit==='boolean'&&(!p.pursuit||p.hero==='engineer'&&p.side!==m.last&&m.phase==='play')&&
     ticks(p.field,FIELD)&&typeof p.judgmentReady==='boolean'&&(!p.judgmentReady||p.field>0)&&
     (!p.field||p.hero==='storm'&&p.rage===0)&&[-1,0,1].includes(p.lastLane)&&
@@ -257,6 +265,7 @@ export class OnlineMatch {
   step(local:Input) {
     const before=this.state
     const phase=before.phase, rally=before.rally, height=before.players.map(p=>p.height)
+    const tossing=before.ball.relay&&!before.ball.smash
     const previous=before.players.map(p=>({rage:p.rage,cutIn:p.cutIn,field:p.field}))
     const struck=before.zones.filter(z=>z.left<=0).map(z=>z.id)
     if(this.side===0)this.host(local)
@@ -265,10 +274,10 @@ export class OnlineMatch {
     // Generate sound and animation once from visible transitions, never from replay.
     const events:Event[]=[]
     if(m.phase!==phase && (m.phase==='point'||m.phase==='over'))events.push(m.phase==='over'?'win':'point')
-    if(m.phase==='play' && m.rally>rally){
+    if(m.phase==='play' && (m.rally>rally||tossing&&m.ball.relay&&m.ball.smash)){
       events.push(m.rally===1?'serve':m.ball.smash?'smash':m.ball.drop?'drop':'clear')
     }
-    if(m.players.some((p,i)=>height[i]===0&&p.height>0))events.push('jump')
+    if(m.players.some((p,i)=>height[i]===0&&p.height>0&&!(m.ball.relay&&m.last===i)))events.push('jump')
     if(m.players.some((p,i)=>p.field&&!previous[i].field))events.push('field')
     if(m.players.some((p,i)=>p.cutIn&&!previous[i].cutIn))events.push('awaken')
     if(m.players.some((p,i)=>p.rage===100&&previous[i].rage<100))events.push('charged')

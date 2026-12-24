@@ -13,7 +13,8 @@ import {beach} from '../maps/beach'
 import {arena} from '../maps/arena'
 import {views} from './perspective'
 import {flightTrail,RemoteMotion,renderBall} from './flight'
-import {drawIllusions} from '../characters/magician/effects'
+import {RELAY_TICKS,WARP_REACH} from '../characters/magician/cards'
+import {drawCardTrail,drawIllusions,drawWarp} from '../characters/magician/effects'
 import {drawJudgment} from '../characters/storm/lightning'
 import {stormScene,shockFeedback} from '../characters/storm/effects'
 import {cutIn,dimArena} from './ultimate'
@@ -111,8 +112,8 @@ export class Court extends Phaser.Scene {
     this.match=this.online?.state ?? (practice?new Practice(this.lineup,practice):new Match(first,this.lineup))
     if(this.practice)this.barrelY=this.practice.profile.y
     if(!this.online&&this.fullRage){
-      this.match.players[0].rage=100
-      if(!practice)this.match.players[1].rage=100
+      this.match.startCharged(this.match.players[0],!!practice)
+      if(!practice)this.match.startCharged(this.match.players[1])
     }
     this.clearKeys()
     this.steps=[new Footwork(),new Footwork()]
@@ -129,7 +130,7 @@ export class Court extends Phaser.Scene {
   private impact(e:Event,kind:Strike){
     const m=this.match,b=m.ball
     // Prediction can replay the same return. Only cue it once.
-    const key=[m.players[0].points,m.players[1].points,m.rally,ending(kind)].join('/')
+    const key=[m.players[0].points,m.players[1].points,m.rally,b.relay&&b.smash,ending(kind)].join('/')
     if(key===this.lastCue)return
     this.lastCue=key
     this.trail.length=0
@@ -140,10 +141,10 @@ export class Court extends Phaser.Scene {
     const launch=b.path&&!ending(kind)?smashSample(b.path,b.drag,b.duration,b.gravity,0):null
     const y=launch?.y??(b.y-b.vy*age+b.gravity*age*age/2)
     const striker=m.players[m.last]
-    this.contact={ahead:(x-striker.x)*striker.facing,height:FLOOR-striker.height-y}
+    this.contact=b.relay&&b.smash?WARP_REACH:{ahead:(x-striker.x)*striker.facing,height:FLOOR-striker.height-y}
     const vx=this.view.direction(b.vx*Math.exp(b.drag*age))
     this.hit={kind,side:m.last,x:this.view.x(x),y,t:this.elapsed-age,palm:striker.hero==='engineer',
-      direction:Math.atan2(launch?.vy??(b.vy-b.gravity*age),vx),powered:!!b.skill&&!ending(kind),
+      direction:Math.atan2(launch?.vy??(b.vy-b.gravity*age),vx),powered:(!!b.skill||b.relay)&&!ending(kind),
       overdrive:b.skill==='engineer'&&!ending(kind),recoil:!!striker.knock&&!ending(kind)}
     this.stop.start(kind,age,{palm:this.hit.palm,overdrive:this.hit.overdrive,machine:!!this.practice&&kind==='serve'})
     this.playEffect(e,this.hit)
@@ -212,18 +213,26 @@ export class Court extends Phaser.Scene {
       const step=this.steps[p.side]
       const finished=m.phase==='point'||m.phase==='over'
       const remote=this.online&&p.side!==this.online.side
-      const display=remote?this.remote.sample(p,dt/1000,frozen||m.phase!=='play'||(m.last===p.side&&m.ball.ticks<10)):p
+      const relay=m.phase==='play'&&m.last===p.side&&b.relay
+      const warping=relay&&!b.smash
+      const display=remote?this.remote.sample(p,dt/1000,warping||frozen||m.phase!=='play'||(m.last===p.side&&m.ball.ticks<10)):p
       const visible=step.afterPoint(view.player(display),this.elapsed,finished)
       const swing=!p.stun&&hit&&hit.side===p.side&&age<.21&&!ending(hit.kind)
-        ?{kind:hit.kind,...this.contact,age,color:impactColor(hit)}:undefined
+        ?{kind:hit.kind,toss:b.relay&&!b.smash,...this.contact,age,color:impactColor(hit)}:undefined
       const id=step.pose(visible,this.elapsed,swing,m)
-      if(!this.reducedMotion.matches)puff(c,step.dust.x,this.elapsed-step.dust.t,step.dust.small)
-      drawPlayer(c,visible,id,this.elapsed,{
+      if(!warping&&!this.reducedMotion.matches)puff(c,step.dust.x,this.elapsed-step.dust.t,step.dust.small)
+      const conceal=remote||this.partner&&p.side===1
+      // The hand clears the racket even when this warp has no portrait.
+      const actor=relay&&(warping||b.ticks<17)?{...visible,hand:''}:
+        conceal&&p.hand?{...visible,hand:'?'.repeat(p.hand.length)}:visible
+      const body=()=>drawPlayer(c,actor,id,this.elapsed,{
         celebrate:finished&&p.side===m.server,tag:!practice&&m.phase==='ready'&&!p.cutIn,
-        hit:swing??step.followThrough,landing:step.landing,turnTime:step.turnTime,approach:step.approach,
-        feet:step.feet,freeSwing:step.freeSwing,progress:step.progress,
+        hit:swing??step.followThrough,landing:step.landing,turnTime:warping&&p.height?(b.ticks-RELAY_TICKS)*STEP:step.turnTime,approach:step.approach,
+        feet:step.feet,freeSwing:step.freeSwing,progress:step.progress,runEdge:step.runEdge,
         reduced:this.reducedMotion.matches
       })
+      if(warping)drawWarp(c,visible,m.ball,view,this.reducedMotion.matches,body)
+      else body()
     }
     shockFeedback(c,m,view,this.elapsed,this.reducedMotion.matches)
     const split=m.phase==='play'&&!m.pending&&b.skill==='magician'
@@ -232,6 +241,7 @@ export class Court extends Phaser.Scene {
     }else if(m.phase==='play') {
       oval(c,Math.round(view.x(b.x)),FLOOR,5,1,'#135961a0')
       if(b.judgment&&!m.pending)drawJudgment(c,flightTrail(b,b,view),b.ticks,this.reducedMotion.matches)
+      else if(b.relay&&b.smash&&!m.pending)drawCardTrail(c,b,view,this.reducedMotion.matches)
       else if(hit&&!m.pending)drawTrail(c,this.online?flightTrail(b,b,view):this.trail,hit)
     }
     if(hit)drawImpact(c,hit,this.stop.age,this.reducedMotion.matches)

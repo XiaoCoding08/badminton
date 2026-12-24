@@ -1,6 +1,7 @@
 import type {Swing} from '../../client/impact.ts'
 
-export type BodyMotion={id:number,feet?:number,progress:number,height:number,vy:number,
+export type RunEdge={travel:number,phase:number,stopAge?:number}
+export type BodyMotion={id:number,feet?:number,progress:number,height:number,vy:number,runEdge?:RunEdge,
   age?:number,hit?:Swing,landing?:number,approach?:'left'|'right'}
 
 export function frame(sheet:string,left:number,top:number,right:number,bottom:number,

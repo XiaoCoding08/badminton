@@ -99,7 +99,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v7',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v11',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -141,6 +141,34 @@ test('clients without the accelerated judgment smash cannot join',async t=>{
 test('clients without the passive cannon follow-up cannot join',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v6',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without the magician relay cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v7',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients with timed joker banners cannot join a black-gold match',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v8',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients using manual card selection cannot join an automatic-card match',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v9',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients that hold jokers on ground K cannot join a J/K joker match',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v10',{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

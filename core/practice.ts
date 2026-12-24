@@ -58,7 +58,7 @@ export class Practice extends Match {
     Object.assign(this.ball,{
       x:muzzleX,y,duration,drag:drag*rate,gravity:2*lift/duration**2,
       vx:(target-muzzleX)*drag*rate/-Math.expm1(-drag*time),
-      vy:(FLOOR-3-y-lift)/duration,ticks:0,skill:null,judgment:false,followUp:false,quality:'normal',defence:null,
+      vy:(FLOOR-3-y-lift)/duration,ticks:0,relay:false,blackGold:false,skill:null,judgment:false,followUp:false,quality:'normal',defence:null,
       path:this.next==='smash'?smashPath(muzzleX,y,target-muzzleX,drag*time,lift,'normal'):null,
       smash:this.next==='smash',drop:this.next==='drop'
     })

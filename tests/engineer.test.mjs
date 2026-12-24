@@ -75,7 +75,7 @@ test('only a clean smash spends a full meter, before earning this shot’s point
     receive(m,0,...args)
     assert.equal(m.ball.skill,null)
     assert.equal(p.rage,100)
-    assert.equal(p.charges,0)
+    assert.equal(p.hand.length,0)
   }
   p.rage=97
   receive(m,0)

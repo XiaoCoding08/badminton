@@ -116,7 +116,7 @@ function delayedSmash({attacker=1,hero='storm',jump=75,powered=false,jitter=fals
     const p=peer.state.players[attacker]
     if(hero==='storm')Object.assign(p,{field:600,judgmentReady:true})
     else if(hero==='engineer')p.rage=100
-    else p.charges=1
+    else Object.assign(p,{hand:'N',rage:34})
   }
   for(now=0;now<250;now++){
     for(const {at,to,packet} of queue)if(at===now)peers[to].receive(packet)
@@ -208,7 +208,7 @@ test('90 ms RTT with packet jitter: the same smash advances once per guest step'
 
 test('rendering interpolates within a stroke without touching the simulation or blending across the racket',()=>{
   const m=new Match(0,['storm','magician'])
-  m.players[1].charges=1
+  Object.assign(m.players[1],{hand:'N',rage:34})
   for(let t=0;t<=109;t++)m.step([t?empty():hit,{dir:0,jump:t===75,shot:t===109?'clear':undefined}])
   assert.ok(m.ball.path)
   assert.equal(renderBall(m,.3),m.ball)

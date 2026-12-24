@@ -66,7 +66,7 @@ test('practice keeps feeding and preserves footwork past 11 misses, with no free
     assert.equal(m.total,i)
     assert.equal(m.good,0)
     assert.equal(m.players[0].x,start)
-    assert.deepEqual(m.players.map(p=>[p.points,p.rage,p.charges]),[[0,0,0],[0,0,0]])
+    assert.deepEqual(m.players.map(p=>[p.points,p.rage,p.hand.length]),[[0,0,0],[0,0,0]])
   }
 })
 
@@ -147,8 +147,11 @@ test('feeds build meter, only active heroes cast during reload and the machine c
       assert.equal(m.players[1].rage,0)
     }
     m.step([{dir:0,ultimate:true},empty()])
-    assert.equal(p.rage,hero==='engineer'?100:0)
-    assert.equal(p.charges,hero==='magician'?3:0)
+    assert.equal(p.rage,hero==='storm'?0:100)
+    assert.equal(p.hand.length,hero==='magician'?3:0)
+    if(hero==='magician'){
+      p.hand='NNN' // even ordinary cards stay queued on smashes
+    }
     assert.equal(p.judgmentReady,hero==='storm')
     for(let i=1;i<=2;i++){
       serve(m)
@@ -157,7 +160,7 @@ test('feeds build meter, only active heroes cast during reload and the machine c
       m.step([{dir:0,jump:true},empty()])
       until(m,()=>m.ball.ticks===127)
       m.step([{dir:0,shot:'clear'},empty()])
-      assert.equal(m.ball.skill,hero==='engineer'&&i===2?null:hero)
+      assert.equal(m.ball.skill,hero==='magician'||(hero==='engineer'&&i===2)?null:hero)
       if(hero==='engineer'){
         assert.equal(p.pursuit,false)
         assert.equal(m.ball.followUp,false)
@@ -169,8 +172,8 @@ test('feeds build meter, only active heroes cast during reload and the machine c
         assert.equal(m.zones[0].x,m.players[1].x)
         assert.equal(p.rage,0)
       }else{
-        assert.equal(p.rage,i*10)
-        assert.equal(p.charges,3-i)
+        assert.equal(p.rage,100)
+        assert.equal(p.hand,'NNN')
       }
       finish(m)
     }

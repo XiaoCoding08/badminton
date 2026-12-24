@@ -35,6 +35,6 @@
 
 ## 当前实现的迁移点
 
-现行三人共用 [Match](../../core/match.ts) 的 `rage` 存储资源。帝君另存雷场时间和一次高光机会，魔术师用 `charges` 记录剩余次数，机械师用 `pursuit` 记录下一拍机会，出球的 `followUp` 区分免费追击和首炮。角色通过 [Skill](../../characters/skill.ts) 处理回球、接球和幻影。新机制设计不受这些数值约束。
+现行三人共用 [Match](../../core/match.ts) 的 `rage` 存储资源。帝君另存雷场时间和一次高光机会，魔术师用 `hand` 存储手牌顺序。普通牌在地面回球或空中吊球时自动使用，王牌在地面按 J 或 K 成功回球时自动消耗。`draws` 和 `misses` 用于抽牌与保底，`jokers` 跨分累计王牌，每三张升级一张黑金。球的 `relay` 和 `smash` 区分挑起瞬移与自动扣杀，`blackGold` 标记黑金王牌。机械师用 `pursuit` 记录下一拍机会，出球的 `followUp` 区分免费追击和首炮。角色通过 [Skill](../../characters/skill.ts) 处理回球、接球和幻影。新机制设计不受这些数值约束。
 
-落地时一起核对 [电脑决策](../../core/partner.ts)、[发球机](../../core/practice.ts)、[开局充能 100%](../../client/game.ts)、[资源条与提示](../../client/main.ts)、[快照校验和重放](../../network/online.ts)。尤其检查 `ticks(p.rage,100)` 和 `ticks(p.charges,3)` 的范围。新增嵌套状态时验证快照独立复制，结果相关的随机数使用可回放的状态。
+落地时一起核对 [电脑决策](../../core/partner.ts)、[发球机](../../core/practice.ts)、[开局充能 100%](../../client/game.ts)、[资源条与提示](../../client/main.ts)、[快照校验和重放](../../network/online.ts)。尤其检查 `ticks(p.rage,100)` 和 `cardCount(p.rage)` 与手牌长度 的范围。新增嵌套状态时验证快照独立复制，结果相关的随机数使用可回放的状态。

@@ -1,6 +1,7 @@
+import {deckState,deal,spend,toss,warp,isJoker,RELAY_TICKS,relayBonus} from '../characters/magician/cards.ts'
 import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
-import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY} from './constants.ts'
+import {STEP,REAL_STEP,FLOOR,NET,TAPE,SMASH_DECAY,JUMP_GRAVITY} from './constants.ts'
 import {tickStorm,stormState,thunderGain,startField,turnFactor,JUDGMENT_SPEED,type Zone} from '../characters/storm/skill.ts'
 import {applyKnockback,fireCannon,OVERDRIVE} from '../characters/engineer/skill.ts'
 
@@ -26,13 +27,13 @@ export type Input = { dir: number, jump?: boolean, ultimate?:boolean, shot?: Sho
 export const empty = (): Input => ({dir: 0})
 const clamp = (x:number, low:number, high:number) => Math.max(low, Math.min(x, high))
 function player(side: Side, hero?: Hero) {
-  return { ...stormState(), side, hero, rage:0, charges:0, pursuit:false, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
+  return { ...stormState(), side, hero, rage:0, ...deckState(), pursuit:false, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
     swing:0, buffer:0, recovery:0, shot:'clear' as Shot, angle:0, points:0 }
 }
 // Each cast has its own visual timer. It never gates simulation or input.
 export const CUT_IN_TICKS = Math.round(.72 / REAL_STEP)
 export type Player = ReturnType<typeof player>
-const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, path:null as SmashPath|null, smash:false, drop:false, judgment:false, followUp:false, quality:'normal' as Quality, skill:null as Hero|null, defence:null as 'clear'|'drop'|null})
+const shuttle = () => ({x:0, y:0, vx:0, vy:0, gravity:0, drag:0, ticks:0, duration:0, path:null as SmashPath|null, relay:false,blackGold:false, smash:false, drop:false, judgment:false, followUp:false, quality:'normal' as Quality, skill:null as Hero|null, defence:null as 'clear'|'drop'|null})
 const sides = [0, 1] as const
 const swingAge = (p:Player)=>Math.round((SWING_TIME-p.swing)/STEP)
 
@@ -76,7 +77,13 @@ export class Match {
   private gain(p:Player,amount:number){
     if(!p.hero||p.rage===100)return
     p.rage=Math.min(100,p.rage+amount)
+    if(p.hero==='magician')deal(p,this.stormSeed)
     if(p.rage===100)this.events.push('charged')
+  }
+
+  startCharged(p:Player,practice=false){
+    p.rage=100
+    if(p.hero==='magician')deal(p,this.stormSeed,practice)
   }
 
   private hold() {
@@ -132,6 +139,8 @@ export class Match {
     b.skill=null
     b.judgment=false
     b.followUp=false
+    b.relay=false
+    b.blackGold=false
     if(!serve){
       if(p.hero==='storm'){
         if(p.field)b.skill='storm'
@@ -140,11 +149,19 @@ export class Match {
           const cannon=fireCannon(p,contact==='clean'||perfect,perfect)
           if(cannon)b.skill='engineer'
           b.followUp=cannon==='follow'
-        }else if(p.hero==='magician'&&p.charges){
-          p.charges--
-          b.skill=p.hero
         }
+        const card=p.hero==='magician'?spend(p):undefined
+        if(card==='N')b.skill='magician'
         this.gain(p,6+(perfect?4:block?6:0))
+        if(card&&isJoker(card)){
+          toss(b,p,card==='B')
+          if(b.blackGold){
+            p.cutIn=CUT_IN_TICKS
+            this.events.push('awaken')
+          }
+          this.contact(p,'clear')
+          return
+        }
       }
       if(b.followUp || (b.skill&&heroes[b.skill].ability.onReturn?.(this,p,perfect))){
         b.judgment=b.skill==='storm'
@@ -153,14 +170,30 @@ export class Match {
       }
     }
     b.quality = weak ? 'weak' : perfect || block ? 'perfect' : placed ? 'placed' : contact==='low' ? 'low' : 'normal'
+    this.fly(p,{serve,smash,drop,perfect,contact,weak,block,placed,slice,defence,cannonBlock})
+    if(attack)p.recovery=.28
+    this.contact(p,serve?'serve':smash?'smash':drop?'drop':'clear')
+  }
+
+  // The automatic smash uses the normal flight without charging twice
+  // or adding a second stroke to the rally.
+  private fly(p:Player,profile:{
+    serve?:boolean,smash:boolean,drop?:boolean,perfect?:boolean,
+    contact:ReturnType<Match['smashContact']>|null,weak?:boolean,block?:boolean,
+    placed?:boolean,slice?:boolean,defence?:'clear'|'drop'|null,cannonBlock?:boolean
+  }){
+    const b=this.ball
+    const {serve,smash,drop=false,perfect=false,contact,weak,block,placed,slice,defence,cannonBlock}=profile
     // Each profile specifies landing depth, time before the rally multiplier,
     // horizontal drag, and vertical lift. Keep a generous base duration even
     // for short shots near the tape, where distance adds little flight time.
-    const boost=b.followUp?1+OVERDRIVE.followBonus/100:b.judgment?JUDGMENT_SPEED:b.skill?(heroes[b.skill].ability.speed??1):1
+    const rallyPace=1+rallyBoost(this.rally+(b.relay?0:1))/100
+    const boost=b.relay&&smash?1+relayBonus(b.blackGold)/100:
+      b.followUp?1+OVERDRIVE.followBonus/100:b.judgment?JUDGMENT_SPEED:b.skill?(heroes[b.skill].ability.speed??1):1
     const flight = (depth:number, seconds:number, perPixel:number, drag:number, lift:number) => {
       const distance=NET+p.facing*depth-b.x
       const pace = smash && contact!=='low' ? SMASH_SPEED : 1
-      const speed=SHUTTLE_SPEED*pace*boost*(1+rallyBoost(this.rally+1)/100)
+      const speed=SHUTTLE_SPEED*pace*boost*rallyPace
       const time=(seconds+Math.abs(distance)*perPixel)/speed
       // Smashes specify the total drag over the flight. Other strokes
       // retain their per-second coefficient at the base game speed.
@@ -199,7 +232,7 @@ export class Match {
     b.vy = (end - b.y - arc) / time
     // A low smash still leaves the racket pointing down. Let the actual
     // trajectory decide if it clears the tape instead of lifting it for free.
-    if(contact==='low')b.vy = Math.max(92*boost*(1+rallyBoost(this.rally+1)/100),b.vy)
+    if(contact==='low')b.vy = Math.max(92*boost*rallyPace,b.vy)
     b.gravity = 2 * arc / time ** 2
     b.path = smash && contact!=='low'
       ? smashPath(b.x,b.y,distance,drag*time,arc,perfect?'perfect':'normal') : null
@@ -209,15 +242,22 @@ export class Match {
     b.duration=time
     b.smash = smash
     b.drop = drop
+  }
+
+  private finishSwing(p:Player){
+    const b=this.ball
     p.angle = Math.atan2(b.y - (FLOOR-p.height-18), (b.x-p.x)*p.facing-7)
     p.swing = .21
-    if(attack)p.recovery=.28
     p.buffer = 0
+  }
+
+  private contact(p:Player,event:Event){
+    this.finishSwing(p)
     this.phase = 'play'
     this.last = p.side
     this.rally++
     this.best = Math.max(this.rally, this.best)
-    this.events.push(serve ? 'serve' : smash ? 'smash' : drop ? 'drop' : 'clear')
+    this.events.push(event)
   }
 
   protected point(winner:Side, reason:string) {
@@ -257,7 +297,7 @@ export class Match {
     if (this.phase === 'point') {
       this.delay -= STEP
       if (this.delay <= 0) {
-        this.players = this.players.map(p=>({...player(p.side,p.hero),points:p.points,rage:p.rage,charges:p.charges}))
+        this.players = this.players.map(p=>({...player(p.side,p.hero),points:p.points,rage:p.rage,hand:p.hand,draws:p.draws,misses:p.misses,jokers:p.jokers}))
         this.phase = 'ready'
         this.ball = shuttle()
         this.rally = 0
@@ -279,28 +319,27 @@ export class Match {
         continue
       }
       // Activate before resolving contact so L + J/K powers this very return.
-      if(input.ultimate&&p.hero&&p.hero!=='engineer'&&p.rage===100&&!p.charges){
-        if(p.hero==='storm'){
-          if(this.canStartField()&&!p.field){
-            p.rage=0
-            startField(p)
-            if(!this.events.includes('field'))this.events.push('field')
-          }
-        }else{
-          p.rage=0
-          p.charges=3
-          p.cutIn=CUT_IN_TICKS
-          if(!this.events.includes('awaken'))this.events.push('awaken')
-        }
+      if(input.ultimate&&p.hero==='storm'&&p.rage===100&&this.canStartField()&&!p.field){
+        p.rage=0
+        startField(p)
+        if(!this.events.includes('field'))this.events.push('field')
       }
       const {speed,recoil}=applyKnockback(p,p.recovery>0 ? RECOVERY_SPEED : RUN_SPEED)
+      if(this.phase==='play'&&this.last===i&&this.ball.relay&&!this.ball.smash){
+        // Keep status clocks and held direction, but never buffer another
+        // action or let steering drag the racket off the scripted contact.
+        p.x=clamp(p.x+recoil,i?NET+21:24,i?456:NET-21)
+        p.swing=Math.max(0,p.swing-STEP)
+        warp(this.ball,p)
+        continue
+      }
       const limit = this.phase==='ready' && i===this.server ? 69 : 21
       p.x = clamp(p.x + p.run*speed*turnFactor(p)*STEP + recoil, i ? NET+limit : 24, i ? 456 : NET-limit)
       if (input.jump && p.height === 0 && !p.recovery) {
         p.vy = 277
         this.events.push('jump')
       }
-      p.vy -= STEP * 715
+      p.vy -= STEP * JUMP_GRAVITY
       p.height = Math.max(0, p.height + p.vy*STEP)
       if (!p.height) p.vy = 0
       p.swing = Math.max(0, p.swing-STEP)
@@ -337,6 +376,16 @@ export class Match {
       b.y += (b.vy + b.gravity*STEP/2)*STEP
       b.vy += b.gravity*STEP
       receiveY=b.y
+    }
+    if(b.relay&&!b.smash){
+      if(b.ticks===RELAY_TICKS){
+        const striker=this.players[this.last]
+        this.fly(striker,{smash:true,contact:'clean'})
+        striker.shot='clear'
+        this.finishSwing(striker)
+        this.events.push('smash')
+      }
+      return
     }
     const receiver = (1-this.last) as Side
     if ((prev-NET)*(b.x-NET)<=0 && b.y>TAPE-3) return this.point(receiver,'下网')

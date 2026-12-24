@@ -40,6 +40,7 @@ const contacts={
   deep:[9,61,0,30,4,.06,0],snap:[22,28,1,30,12,.5,0]
 }
 function extra(name,air){
+ if(actions.steps.includes(name))return require('./run/steps.cjs')(name)
  if(name==='idle')return strips.ground.skeleton(1)
  if(name==='guard')return strips.smash.skeleton(3)
  const [x,h,dx,y,lean,turn,heel]=contacts[name]

@@ -76,7 +76,7 @@ test('field locks both courts at contact, respects telegraph length and never tr
   for(const side of [0,1])for(const kind of ['clear','drop','smash']){
     const m=reply(side,kind),p=m.players[side],foe=m.players[1-side],zone=m.zones[0]
     assert.equal(p.field,FIELD)
-    assert.equal(p.charges,0)
+    assert.equal(p.hand.length,0)
     assert.equal(zone.target,1-side)
     assert.equal(zone.radius,kind==='smash'?JUDGMENT_RADIUS:RADIUS)
     assert.equal(zone.left,WARNING)
@@ -302,41 +302,43 @@ test('a field leaves flight, movement, cooldowns and lightning on their original
   }
 })
 
-test('simultaneous casts allow an immediate serve and jump without spending a charge',()=>{
-  const m=new Match(0,['magician','magician'])
-  for(const p of m.players)p.rage=100
+test('legacy skill inputs, serve and jump leave both hands intact',()=>{
+  const m=new Match(0,['magician','magician'],1)
+  for(const p of m.players)m.startCharged(p)
   m.step([{...activate,...hit},{...activate,jump:true,dir:-1}])
   assert.equal(m.rally,1)
   assert.ok(m.players[1].height>0&&m.players[1].x<365)
-  assert.deepEqual(m.players.map(p=>[p.charges,p.cutIn]),[[3,CUT_IN_TICKS],[3,CUT_IN_TICKS]])
-  assert.equal(m.events.filter(e=>e==='awaken').length,1)
+  assert.deepEqual(m.players.map(p=>[p.hand.length,p.cutIn]),[[3,0],[3,0]])
+  assert.deepEqual(m.events,['jump','serve'])
 })
 
-test('staggered casts get independent 0.72 second banners and sound cues',()=>{
+test('black joker contact starts a separate 0.72 second banner without restarting another one',()=>{
+  const m=new Match(0,['magician','magician'],0)
+  m.players[1].jokers=2
+  m.startCharged(m.players[1])
+  m.step([hit,empty()])
+  for(let i=1;i<128;i++)m.step(idle)
+  m.players[0].cutIn=CUT_IN_TICKS-23
+  m.step([empty(),hit])
   assert.ok(Math.abs(CUT_IN_TICKS*REAL_STEP-.72)<REAL_STEP/2)
-  const m=new Match(0,['magician','magician'])
-  for(const p of m.players)p.rage=100
-  m.step([activate,empty()])
-  for(let i=1;i<24;i++)m.step(idle)
-  m.step([empty(),activate])
-  assert.deepEqual(m.events,['awaken'])
+  assert.deepEqual(m.events,['awaken','clear'])
   assert.deepEqual(m.players.map(p=>p.cutIn),[CUT_IN_TICKS-24,CUT_IN_TICKS])
   for(let i=24;i<CUT_IN_TICKS;i++)m.step(idle)
   assert.deepEqual(m.players.map(p=>p.cutIn),[0,24])
 })
 
-test('same-tick ultimate powers active heroes and leaves the automatic cannon in control',()=>{
+test('same-tick ultimate activates storm without consuming magician cards on a smash',()=>{
   for(const hero of ['storm','engineer','magician']){
-    const m=new Match(0,['storm',hero],0)
-    m.players[1].rage=100
+    const m=new Match(0,['storm',hero],1)
+    m.startCharged(m.players[1])
     for(let tick=0;tick<=109;tick++){
       m.step([tick===0?hit:empty(),tick===75?{dir:0,jump:true}:tick===109?{...hit,...activate}:empty()])
     }
     assert.equal(m.rally,2)
     assert.equal(m.ball.smash,true)
-    assert.equal(m.ball.skill,hero)
-    assert.equal(m.players[1].charges,hero==='magician'?2:0)
-    assert.equal(m.players[1].cutIn,hero==='engineer'?0:CUT_IN_TICKS)
+    assert.equal(m.ball.skill,hero==='magician'?null:hero)
+    assert.equal(m.players[1].hand.length,hero==='magician'?3:0)
+    assert.equal(m.players[1].cutIn,hero==='storm'?CUT_IN_TICKS:0)
   }
 })
 
@@ -359,30 +361,44 @@ test('simultaneous fields share one sound without a cut-in',()=>{
   for(const p of m.players)assert.deepEqual([p.rage,p.field,p.cutIn],[0,FIELD,0])
 })
 
-test('a late host correction does not replay the guest cut-in or double-spend charges',()=>{
-  const packets=[]
-  let tick=0
-  const send=pkt=>packets.push({at:tick+4,pkt:structuredClone(pkt)})
-  const pair=['storm','magician']
-  const a=new OnlineMatch(0,0,send,pair),b=new OnlineMatch(1,0,send,pair)
-  const counts=[0,0]
-  b.rtt=61
-  for(const peer of [a,b])peer.state.players[1].rage=100
-  for(tick=0;tick<CUT_IN_TICKS+60;tick++){
-    for(const {pkt} of packets.filter(item=>item.at===tick))(pkt.type==='state'?b:a).receive(pkt)
-    b.step(tick===26?activate:empty())
-    a.step(tick===0?hit:empty())
-    for(const peer of [a,b])if(peer.state.events.includes('awaken'))counts[peer.side]++
-    if(tick>35&&tick<CUT_IN_TICKS+20){
-      assert.ok(a.state.players[1].cutIn&&b.state.players[1].cutIn)
-      assert.ok(Math.abs(a.state.ball.ticks-b.state.ball.ticks)<=2)
-      assert.ok(a.state.ball.ticks>=tick-1)
+for(const shot of ['clear','drop'])test('late '+shot+' joker input and duplicate packets reproduce the warp and only highlight black jokers',()=>{
+  for(const black of [false,true])for(const attacker of [0,1]){
+    const packets=[]
+    let tick=0
+    const send=pkt=>packets.push({at:tick+6,pkt:structuredClone(pkt)})
+    const peers=[0,1].map(side=>new OnlineMatch(side,1-attacker,send,['magician','magician'],0))
+    const cues=[[],[]],paths=[new Map(),new Map()]
+    peers[1].rtt=90
+    for(const peer of peers){
+      const p=peer.state.players[attacker]
+      p.jokers=black?2:0
+      peer.state.startCharged(p)
+    }
+    for(tick=0;tick<315;tick++){
+      for(const {pkt} of packets.filter(item=>item.at===tick)){
+        const peer=peers[pkt.type==='state'?1:0]
+        peer.receive(pkt)
+        peer.receive(pkt)
+      }
+      for(const peer of peers){
+        const side=peer.side
+        const m=peer.step(side===attacker?(tick===128?{dir:0,shot}:empty()):tick===0?hit:empty())
+        cues[side].push(...m.events.filter(e=>['clear','awaken','smash','jump'].includes(e)))
+        const {x,height,vy}=m.players[attacker]
+        if(m.ball.relay&&m.phase==='play'&&!m.pending)paths[side].set(m.ball.smash+'-'+m.ball.ticks,{...m.ball,body:{x,height,vy},jokers:m.players[attacker].jokers})
+      }
+    }
+    const expected=black?['clear','awaken','smash']:['clear','smash']
+    assert.deepEqual(cues,[expected,expected])
+    const shared=[...paths[0].keys()].filter(k=>paths[1].has(k))
+    assert.ok(shared.length>(black?100:115))
+    assert.ok(shared.every(key=>paths[0].get(key).blackGold===black))
+    for(const key of shared)assert.deepEqual(paths[0].get(key),paths[1].get(key))
+    for(const {state} of peers){
+      assert.equal(state.players[attacker].hand.length,2)
+      assert.equal(state.players[attacker].cutIn,0)
     }
   }
-  assert.deepEqual(counts,[1,1])
-  assert.equal(a.state.players[1].charges,3)
-  assert.equal(a.state.players[1].cutIn,0)
-  assert.equal(b.state.players[1].cutIn,0)
 })
 
 test('late guest perfect smash spends one highlight and presents one cut-in per peer',()=>{
