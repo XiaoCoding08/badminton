@@ -15,8 +15,8 @@ export type Mode='solo'|'duo'|'online'|'practice'
 const indexOf=(pick:Choice|null)=>choices.findIndex(c=>c.hero===pick?.hero)
 export function showSkillKey(hero:Hero){
   el('#skillKey').textContent=heroes[hero].skill
-  el('#skillTrigger').textContent=hero==='engineer'?'充满后跳起扣杀':hero==='magician'?'地面回球自动出牌':'天威满后开雷场'
-  el('aside kbd[data-code=KeyL]').hidden=hero!=='storm'
+  el('#skillTrigger').textContent=hero==='naiwa'?'笑意满后回球':hero==='engineer'?'充满后跳起扣杀':hero==='magician'?'地面回球自动出牌':'天威满后开雷场'
+  el('aside kbd[data-code=KeyL]').hidden=hero!=='storm'&&hero!=='naiwa'
 }
 
 export class Selection {
@@ -191,6 +191,7 @@ export class Selection {
     el('#highlightEffect').innerHTML=choice?info.description[1]:''
     el('#ultimateKey').textContent=i?'I':'L'
     const magician=hero==='magician'
+    el('#skillVerb').textContent=hero==='naiwa'?'大笑回球':'开雷场'
     const passive=hero==='engineer'
     el('#manualSkill').hidden=cpu||passive||magician
     el('#cpuSkill').hidden=!cpu
@@ -200,7 +201,7 @@ export class Selection {
     const smash=i?'O':'J'
     el('#cardSkill').textContent='地面 '+smash+'/'+(i?'P':'K')+' 出牌，跳杀留牌'
     el('#passiveSkill').textContent='跳到高点，按 '+smash+' 扣杀'
-    el('#feedSkill').textContent=passive?'回球充满橙条后，跳起按 J 打出重炮':magician?'地面按 J 或 K 自动出牌，勾选满充可试王牌':'天威攒满后按 L 开雷场，回球就能召唤落雷'
+    el('#feedSkill').textContent=hero==='naiwa'?'笑意满后按 L 回球，金圈扣杀，青圈挑高':passive?'回球充满橙条后，跳起按 J 打出重炮':magician?'地面按 J 或 K 自动出牌，勾选满充可试王牌':'天威攒满后按 L 开雷场，回球就能召唤落雷'
     const status=el('#pickLeft')
     if(this.mode==='online')status.textContent=locked?'等待好友锁定…':this.locked[1]?'好友已锁定':'好友选人中'
     else if(this.mode==='duo')status.textContent=number+'P 选择角色'

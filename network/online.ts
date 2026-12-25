@@ -1,3 +1,4 @@
+import {DUET,WAVE_TICKS,LAUGH_STOP,windUpLaugh,canLaugh} from '../characters/naiwa/skill.ts'
 import {chargeLimit, FLOOR, WIN_SCORE, WARNING, KNOCK, SLOW, FLASH, STUN, CUT_IN_TICKS, Match, REAL_STEP, empty, type Input, type Side, type Event } from '../core/match.ts'
 import {RELAY_TICKS} from '../characters/magician/cards.ts'
 import {FIELD,SHOCK_TICKS,MAX_SHOCK,RADIUS,JUDGMENT_RADIUS} from '../characters/storm/skill.ts'
@@ -30,6 +31,7 @@ class OnlineState extends Match {
       inputs=[merge(hold.inputs[0],inputs[0]),merge(hold.inputs[1],inputs[1])]
       if(hold.left>0){
         this.events.length=0
+        if(this.ball.skill==='naiwa')windUpLaugh(this.players[this.last])
         this.freeze={left:hold.left-1,inputs:[inputs[0],inputs[1]]}
         return
       }
@@ -39,7 +41,7 @@ class OnlineState extends Match {
     for(const event of this.events){
       const kind=strikeFor(event,this)
       if(!kind)continue
-      const left=contactTicks(kind,this.players[this.last].hero==='engineer',this.ball.skill==='engineer')
+      const left=contactTicks(kind,this.players[this.last].hero==='engineer',this.ball.skill==='engineer',this.ball.skill==='naiwa')
       if(left)this.freeze={left,inputs:[{dir:inputs[0].dir},{dir:inputs[1].dir}]}
     }
   }
@@ -70,7 +72,7 @@ function ticks(value:number,max:number){return Number.isInteger(value)&&value>=0
 function validState(m:OnlineState) {
   if(!m || !Array.isArray(m.players) || m.players.length!==2 || !m.ball) return false
   if(m.freeze!==null&&(!m.freeze||m.phase!=='play'||m.pending||m.ball.ticks!==0||
-    !ticks(m.freeze.left,12)||!Array.isArray(m.freeze.inputs)||m.freeze.inputs.length!==2||
+    !ticks(m.freeze.left,m.ball.skill==='naiwa'?LAUGH_STOP:12)||!Array.isArray(m.freeze.inputs)||m.freeze.inputs.length!==2||
     !m.freeze.inputs.every(validInput)))return false
   if(!ticks(m.stormSeed,0xffffffff))return false
   if(![0,1].includes(m.server)||![0,1].includes(m.last)||!['play','ready','point','over'].includes(m.phase))return false
@@ -93,6 +95,8 @@ function validState(m:OnlineState) {
     !Number.isFinite(path.reduction)||path.reduction<0||path.reduction>1))return false
   if(typeof m.ball.judgment!=='boolean'||m.ball.judgment&&
     (m.ball.skill!=='storm'||m.ball.smash!==true||m.ball.quality!=='perfect'))return false
+  if(m.ball.skill==='naiwa'&&(m.players[m.last]?.hero!=='naiwa'||m.ball.drop||m.ball.defence||
+    m.ball.quality!==(m.ball.smash?'normal':'placed')||!!path!==m.ball.smash))return false
   if(m.ball.skill==='engineer'&&m.ball.smash!==true)return false
   if(typeof m.ball.followUp!=='boolean'||m.ball.followUp&&
     (m.ball.skill!=='engineer'||m.ball.quality!=='perfect'))return false
@@ -101,6 +105,12 @@ function validState(m:OnlineState) {
   return m.players.every((p,i)=>p && p.side===i && p.facing===(i?-1:1) &&
     (p.hero===undefined||isHero(p.hero)) && ticks(p.rage,chargeLimit(p))&&
     (p.hero==='magician'?['','N','J','B'].includes(p.hand)&&(p.hand!==''||p.rage<chargeLimit(p)):p.hand==='')&&
+    ticks(p.duetNotes,p.hero==='naiwa'?DUET:0)&&ticks(p.wave,p.hero==='naiwa'?WAVE_TICKS:0)&&
+    typeof p.encore==='boolean'&&(!p.encore||p.hero==='naiwa'&&m.phase==='play'&&
+      !p.duetNotes&&!p.freeWave&&(p.side!==m.last||m.ball.skill==='naiwa'&&p.waveSmash===m.ball.smash))&&
+    typeof p.freeWave==='boolean'&&(!p.freeWave||p.hero==='naiwa')&&
+    typeof p.waveSmash==='boolean'&&Number.isFinite(p.waveX)&&p.waveX>=0&&p.waveX<=480&&
+    Number.isFinite(p.waveY)&&p.waveY>=0&&p.waveY<=FLOOR&&
     ticks(p.jokers,p.hero==='magician'?2:0)&&
     ticks(p.misses,4)&&ticks(p.draws,0xffffffff)&&ticks(p.knock,KNOCK)&&ticks(p.slow,SLOW)&&ticks(p.stun,STUN)&&ticks(p.cutIn,CUT_IN_TICKS) &&
     typeof p.pursuit==='boolean'&&(!p.pursuit||p.hero==='engineer'&&p.side!==m.last&&m.phase==='play')&&
@@ -235,7 +245,12 @@ export class OnlineMatch {
     if(this.latest) {
       const s=this.latest
       this.latest=undefined
-      const target=this.predictionTarget(s.tick)
+      let target=this.predictionTarget(s.tick)
+      // On the first eligible frame a clock correction can move L back
+      // across the net. Replay to the displayed tick and recheck in Match.
+      if(local.ultimate && target<this.tick && this.tick-s.tick<=REPLAY_LIMIT &&
+         round(s.state)===round(this.state) && s.state.rally===this.state.rally &&
+         canLaugh(this.state,this.state.players[1]))target=this.tick
       this.state=copy(s.state)
       this.commands=this.commands.filter(c=>c.seq>s.ack && c.round===round(this.state))
       this.tick=s.tick

@@ -61,7 +61,7 @@ test('publish immediately even with two active WebSocket players',{timeout:10000
   const [port]=await once(child,'message')
   await waitFor(()=>read('active')===one)
   const origin='http://127.0.0.1:'+port
-  const connect=()=>new WebSocket(origin.replace('http','ws')+'/play','shuttle-v14',{origin})
+  const connect=()=>new WebSocket(origin.replace('http','ws')+'/play','shuttle-v19',{origin})
   const host=connect()
   t.after(()=>host.terminate())
   await once(host,'open')

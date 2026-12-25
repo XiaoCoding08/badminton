@@ -40,7 +40,7 @@ canvas{image-rendering:pixelated;display:block}
 #contact.block{background:#104862;color:#aaffdf}
 #contact.placed{background:#164683;color:#fff6ab}
 #contact.weak,#contact.low{color:#fff1dc;background:#724030}
-#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+#live,.encoreHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
 #shade{position:absolute;inset:0;display:grid;place-items:center;background:#14234280}
 .panel{text-align:center;background:var(--cream);padding:2.5cqw 4cqw 3cqw;border:.38cqw solid;border-radius:1.2cqw;box-shadow:0 .6cqw var(--ink);min-width:32cqw}
 h2{font-size:3cqw;margin:0;font-weight:900}

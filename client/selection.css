@@ -60,6 +60,11 @@
   background:linear-gradient(0deg,#03091c 5%,#03091cb3 15%,transparent 35%),
     linear-gradient(103deg,#04091cf7 0%,#060b21df 26%,#060b218c 36%,transparent 51%)
 }
+#selection[data-hero=naiwa] .panorama::before{
+  background:linear-gradient(0deg,#03091c 5%,#03091cb3 15%,transparent 35%),
+    linear-gradient(90deg,#04091cf7,#060b21de 26%,transparent 41%)
+}
+#selection[data-hero=naiwa] #skillEffect b:last-child{color:#7effee}
 .panorama::after{
   z-index:1;background:radial-gradient(var(--hero) .12cqh,transparent .16cqh) 0 0/.94cqh .94cqh;
   mask-image:linear-gradient(115deg,#0004,transparent 36%)
@@ -92,7 +97,7 @@
 #fullRage{width:3.1cqh;height:3.1cqh;margin:0;accent-color:#ffda28;cursor:pointer}
 [data-phase=pick] .pickDeck{inset:75% 0 0;border:none;box-shadow:none;z-index:1}
 [data-phase=pick] #portraits{margin-left:auto;margin-right:4.4%;gap:2.75cqh}
-#selection[data-phase=pick] #portraits button{width:30cqh;height:16.9cqh;background:#070c23d9}
+#selection[data-phase=pick] #portraits button{width:24cqh;height:15.8cqh;background:#070c23d9}
 [data-phase=pick] #portraits canvas{height:74%;object-fit:cover}
 [data-phase=pick] #portraits b{font-size:2.55cqh;line-height:4.4cqh}
 [data-phase=pick] .station{position:absolute;left:4.5%;right:65%;font-size:2.45cqh}
@@ -141,6 +146,7 @@
 }
 
 #selection[data-hero=magician] .skillTitle strong::before{content:'♠';clip-path:none;background:none;font:4.6cqh/5.8cqh Georgia}
+#selection[data-hero=naiwa] .skillTitle strong::before{content:'♫';clip-path:none;background:none;font:4.4cqh/5.8cqh Georgia}
 #selection[data-hero=engineer] .skillTitle strong::before{content:'⚙';clip-path:none;background:none;font:4.1cqh/5.8cqh sans-serif}
 
 #assetStatus{

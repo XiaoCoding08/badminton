@@ -1,3 +1,5 @@
+import {soundwave,waveAge,laughCue,encoreStaff,encoreMark,encoreText} from '../characters/naiwa/effects'
+import {canLaugh,laughAttack,windUpLaugh} from '../characters/naiwa/skill'
 import {smashSample} from '../core/smash'
 import {OnlineMatch} from '../network/online'
 import Phaser from 'phaser'
@@ -25,7 +27,7 @@ import {drawImpact,drawTrail,ending,heavy,HitStop,impactColor,puff,strikeFor,typ
 // Corrections can change a hand or an opportunity without a new hit event.
 function status(p:Match['players'][number]){
   const warning=p.stun?'stun':p.knock?'knock':p.slow?'slow':''
-  return [warning,Math.ceil(p.field*REAL_STEP*10),p.judgmentReady,p.pursuit,p.rage,p.hand,p.jokers].join('|')
+  return [warning,Math.ceil(p.field*REAL_STEP*10),p.judgmentReady,p.pursuit,p.rage,p.hand,p.jokers,p.duetNotes,p.encore].join('|')
 }
 
 function net(c:Ctx){
@@ -71,6 +73,7 @@ export class Court extends Phaser.Scene {
   get orderedPlayers(){return this.view.order(this.match.players)}
   partner: Partner | null = new Partner()
   inputs:Input[]=[empty(),empty()]
+  encoreHints=['','']
   frozen=false
   report:()=>void=()=>{}
   playEffect:(name:Event,impact?:Impact,caster?:Hero)=>void=()=>{}
@@ -81,6 +84,7 @@ export class Court extends Phaser.Scene {
   private elapsed=0
   private trail:{x:number,y:number}[]=[]
   private hit?:Impact
+  private queuedLaugh?:Event
   private stop=new HitStop()
   private contact={ahead:0,height:0}
   private lastCue=''
@@ -125,6 +129,7 @@ export class Court extends Phaser.Scene {
     this.timeLeft=0
     this.trail=[]
     this.hit=undefined
+    this.queuedLaugh=undefined
     this.stop=new HitStop()
     this.lastCue=''
     this.castMask=0
@@ -147,12 +152,17 @@ export class Court extends Phaser.Scene {
     const striker=m.players[m.last]
     this.contact=b.relay&&b.smash?WARP_REACH:{ahead:(x-striker.x)*striker.facing,height:FLOOR-striker.height-y}
     const vx=this.view.direction(b.vx*Math.exp(b.drag*age))
-    this.hit={kind,side:m.last,x:this.view.x(x),y,t:this.elapsed-age,palm:striker.hero==='engineer',
+    this.hit={kind,laugh:b.skill==='naiwa'&&!ending(kind),side:m.last,x:this.view.x(x),y,t:this.elapsed-age,palm:striker.hero==='engineer',
       direction:Math.atan2(launch?.vy??(b.vy-b.gravity*age),vx),powered:(!!b.skill||b.relay)&&!ending(kind),
       overdrive:b.skill==='engineer'&&!ending(kind),recoil:!!striker.knock&&!ending(kind)}
-    this.stop.start(kind,age,{palm:this.hit.palm,overdrive:this.hit.overdrive,machine:!!this.practice&&kind==='serve'})
-    this.playEffect(e,this.hit)
+    this.stop.start(kind,age,{laugh:this.hit.laugh,palm:this.hit.palm,overdrive:this.hit.overdrive,machine:!!this.practice&&kind==='serve'})
+    this.queuedLaugh=this.hit.laugh&&!b.ticks?e:undefined
+    if(!this.queuedLaugh)this.launchFeedback(e,this.hit)
     if(!ending(kind))this.trail.push({x:this.hit.x,y})
+  }
+  private launchFeedback(e:Event,hit:Impact){
+    const {kind}=hit
+    this.playEffect(e,hit)
     if(heavy(kind)&&!this.reducedMotion.matches){
       const perfect=kind==='perfect'
       this.cameras.main.shake(perfect?95:58,perfect?.006:.003)
@@ -166,9 +176,13 @@ export class Court extends Phaser.Scene {
     while(this.timeLeft>=REAL_STEP){
       this.timeLeft-=REAL_STEP
       // Sparks follow real time even while the court is frozen.
-      if(this.stop.advance(STEP)<STEP/2&&!this.online)continue
+      if(this.stop.advance(STEP)<STEP/2&&!this.online){
+        if(this.hit?.laugh)windUpLaugh(m.players[m.last])
+        continue
+      }
       const phase=m.phase,rally=m.rally,quality=m.ball.quality
       const effects=m.players.map(status)
+      const laughReady=canLaugh(m,m.players[1-m.last])
       if(this.partner)this.inputs[1]=this.partner.input(m)
       if(this.online)m=this.match=this.online.step(this.inputs[0])
       else m.step(this.inputs)
@@ -185,8 +199,17 @@ export class Court extends Phaser.Scene {
           for(const hero of casters)this.playEffect(e,undefined,hero)
         }else this.playEffect(e)
       }
+      // A snapshot arriving in mid-stop has only the remaining wind-up.
+      // Fire the actual hit once, on release, without a second stop.
+      if(this.queuedLaugh&&(m.ball.ticks||m.ball.skill!=='naiwa'||m.phase!=='play')){
+        if(this.hit?.laugh&&m.ball.skill==='naiwa'&&m.phase==='play'){
+          this.stop.age=0
+          this.launchFeedback(this.queuedLaugh,this.hit)
+        }
+        this.queuedLaugh=undefined
+      }
       const castMask=Number(!!m.players[0].cutIn)+2*Number(!!m.players[1].cutIn)
-      if(castMask!==this.castMask||m.events.length||m.players.some((p,i)=>status(p)!==effects[i])||phase!==m.phase||rally!==m.rally||quality!==m.ball.quality)this.report()
+      if(laughReady!==canLaugh(m,m.players[1-m.last])||castMask!==this.castMask||m.events.length||m.players.some((p,i)=>status(p)!==effects[i])||phase!==m.phase||rally!==m.rally||quality!==m.ball.quality)this.report()
       this.castMask=castMask
       if(m.phase==='play'){
         this.trail.push({x:this.view.x(m.ball.x),y:m.ball.y})
@@ -198,9 +221,15 @@ export class Court extends Phaser.Scene {
     c.clearRect(0,0,480,252)
     if(this.castMask)dimArena(c,m)
     stormScene(c,m,view,this.elapsed,this.reducedMotion.matches)
+    for(const p of m.players){
+      if(p.wave)soundwave(c,view.x(p.waveX),p.waveY,waveAge(p),p.waveSmash,this.reducedMotion.matches)
+    }
+    if(!this.reducedMotion.matches)for(const p of m.players){
+      if(p.wave&&p.encore)encoreStaff(c,view.x(p.waveX),p.waveY,view.direction(p.facing),waveAge(p))
+    }
     if(this.castMask)cutIn(c,m,view,this.reducedMotion.matches)
     net(c)
-    const hit=this.hit
+    const hit=this.queuedLaugh?undefined:this.hit
     const frozen=!!this.online?.state.freeze
     const age=hit?Math.max(0,this.elapsed-hit.t):Infinity
     if(hit)drawSonicBoom(c,hit,this.stop.age,age,this.reducedMotion.matches)
@@ -221,7 +250,7 @@ export class Court extends Phaser.Scene {
       const warping=relay&&!b.smash
       const display=remote?this.remote.sample(p,dt/1000,warping||frozen||m.phase!=='play'||(m.last===p.side&&m.ball.ticks<10)):p
       const visible=step.afterPoint(view.player(display),this.elapsed,finished)
-      const swing=!p.stun&&hit&&hit.side===p.side&&age<.21&&!ending(hit.kind)
+      const swing=!p.stun&&m.ball.skill!=='naiwa'&&hit&&hit.side===p.side&&age<.21&&!ending(hit.kind)
         ?{kind:hit.kind,toss:b.relay&&!b.smash,...this.contact,age,color:impactColor(hit)}:undefined
       const id=step.pose(visible,this.elapsed,swing,m)
       if(!warping&&!this.reducedMotion.matches)puff(c,step.dust.x,this.elapsed-step.dust.t,step.dust.small)
@@ -237,6 +266,15 @@ export class Court extends Phaser.Scene {
       })
       if(warping)drawWarp(c,visible,m.ball,view,this.reducedMotion.matches,body)
       else body()
+      if(!finished&&!m.pending&&p.encore){
+        // Clear the cut-in title first, unless the return is already in flight.
+        if(p.cutIn*REAL_STEP>.10&&m.last===p.side)continue
+        const hint=this.encoreHints[p.side]
+        if(hint)encoreText(c,visible.x,visible.height,hint,canLaugh(m,p))
+        else encoreMark(c,visible.x,visible.height,this.elapsed,null,this.reducedMotion.matches)
+      }else if(!finished&&p.freeWave&&p.wave&&waveAge(p)<.24){
+        encoreMark(c,visible.x,visible.height,this.elapsed,waveAge(p),this.reducedMotion.matches)
+      }
     }
     shockFeedback(c,m,view,this.elapsed,this.reducedMotion.matches)
     const split=m.phase==='play'&&!m.pending&&b.skill==='magician'
@@ -251,7 +289,17 @@ export class Court extends Phaser.Scene {
     if(hit)drawImpact(c,hit,this.stop.age,this.reducedMotion.matches)
     const angle = m.phase==='ready' ? Math.PI/2-.52*view.direction(m.players[m.server].facing)
       : Math.atan2(b.vy,view.direction(b.vx))
-    if(!split&&(!practice||m.phase==='play'))shuttle(c,view.x(b.x),b.y,angle,!!this.castMask)
+    if(m.phase==='play'&&b.skill==='naiwa'&&!b.ticks){
+      laughCue(c,view.x(b.x),b.y,waveAge(m.players[m.last]),b.smash,this.reducedMotion.matches)
+    }
+    const receiver=m.players[1-m.last]
+    if(!split&&canLaugh(m,receiver)&&(!this.online||receiver.side===this.online.side)&&(!this.partner||!receiver.side)){
+      c.save()
+      c.strokeStyle=laughAttack(m.ball,receiver.facing)?'#ffdb58':'#7effee'
+      c.lineWidth=1
+      c.beginPath();c.arc(view.x(b.x),b.y,10,0,Math.PI*2);c.stroke();c.restore()
+    }
+    if(!split&&(!practice||m.phase==='play'))shuttle(c,view.x(b.x),b.y,angle,!!this.castMask||m.players.some(p=>p.wave>0))
     if(!practice)scoreboard(c,this.orderedPlayers)
   }
 }

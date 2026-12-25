@@ -20,6 +20,7 @@ import {magicianPose,liftLead as magicianLiftLead} from '../characters/magician/
 
 import {slots as engineerSlots} from '../characters/engineer/renderer'
 import {slots as magicianSlots} from '../characters/magician/renderer'
+import {naiwaPose} from '../characters/naiwa/animation'
 import {stormPose} from '../characters/storm/animation'
 import {CELL,COLUMNS,type Slot} from '../characters/common/sheet'
 
@@ -27,10 +28,11 @@ const node=(id:string)=>document.getElementById(id)!
 const buttons=(q:string)=>Array.from(document.querySelectorAll<HTMLButtonElement>(q))
 const mech=document.documentElement.dataset.hero==='engineer'
 const mage=document.documentElement.dataset.hero==='magician'
-const storm=!mech&&!mage
+const frog=document.documentElement.dataset.hero==='naiwa'
+const storm=!mech&&!mage&&!frog
 const plantedEnd=storm?.21:groundEnd
 const background=arena()
-const actor=new Match(0,[mech?'engineer':mage?'magician':'storm','storm']).players[0]
+const actor=new Match(0,[frog?'naiwa':mech?'engineer':mage?'magician':'storm','storm']).players[0]
 const names=['蹬地','腾步','前跨','换步','蹬地','腾步','前跨','换步','待机','蓄力','起跳','引拍','扣杀','随挥','收拍','落地']
 
 
@@ -53,15 +55,19 @@ const interval=()=>mode==='combo'?.35+8*stride:0
 const movingJump=()=>mage&&mode==='combo'
 const launch=()=>interval()+(movingJump()?0:takeoff)
 const planted=()=>mode==='ground'||mode==='lift'
-const lead=()=>mode==='lift'?(mage?magicianLiftLead:liftLead):ascent
+const lead=()=>mode==='lift'?(frog?.35:mage?magicianLiftLead:liftLead):ascent
 const contact=()=>launch()+lead()
 const landing=()=>launch()+air
 const landingEnd=mech?settleDuration:landingDuration
 const retreat=()=>landing()+(mech?landingEnd+.12:.59)
 const length=()=>mode==='idle'?breathDuration:mode==='run'?8*stride:mode==='combo'?retreat()+.81:landing()+(mech&&!planted()?landingEnd+.4:.77)
 const hasShot=()=>mode!=='run'&&mode!=='idle'
-const target={ahead:17,height:62}
-const plantedTarget=()=>mode==='lift'?{ahead:20,height:mage?17:18}:storm?{ahead:15,height:60}:mage?{ahead:16,height:65}:{ahead:3,height:66}
+const target=frog?{ahead:24,height:80}:{ahead:17,height:62}
+function plantedTarget(){
+  if(frog)return mode==='lift'?{ahead:43,height:11}:{ahead:16,height:82}
+  if(mode==='lift')return {ahead:20,height:mage?17:18}
+  return storm?{ahead:15,height:60}:mage?{ahead:16,height:65}:{ahead:3,height:66}
+}
 const shotX=()=>plant+(mode==='combo'?advance*ascent/air:0)+(planted()?plantedTarget():target).ahead
 const shotY=()=>FLOOR-(planted()?plantedTarget().height:52+target.height)
 const clamp=(n:number)=>Math.max(0,Math.min(n,1))
@@ -76,6 +82,7 @@ const slotAt=(id:number,age:number,progress:number)=>{
   const motion=stroke(id,age)
   const body={id,progress,...jumpAt(age),...motion,
     age:id<=9?undefined:motion.turnTime??age,feet:id<8?id:planted()&&id!==8?8:undefined}
+  if(frog)return naiwaPose(body)
   if(mech)return engineerSlots[engineerPose(body).name]
   if(mage)return magicianSlots[magicianPose(body).name]
   return stormPose(body)
@@ -121,18 +128,18 @@ let labels:string[]=[]
 // when the whole drawing changes, including the short contact poses.
 function wholeTimeline(){
   const ground=planted()
-  let previous:string|undefined=ground?undefined:storm?'0':'load'
+  let previous:string|undefined=ground?undefined:storm||frog?'0':'load'
   for(let ms=0;ms<(ground?lead()+plantedEnd:air+landingEnd)*1000;ms++){
     const stamp=launch()+ms/1000,age=stamp-contact()
-    if(ground&&mode!=='lift'&&age<(mech?-groundLead:-.14))continue
+    if(ground&&mode!=='lift'&&age<(frog?-.19:mech?-groundLead:-.14))continue
     const id=age<0?(mode==='lift'?15:ground?11:10):stamp<landing()?12:15
     const body={id,age,progress:0,...jumpAt(age),...stroke(id,age)}
-    const name=storm?String(slotAt(id,age,0).index):(mech?engineerPose:magicianPose)(body).name
+    const name=storm||frog?String(slotAt(id,age,0).index):(mech?engineerPose:magicianPose)(body).name
     if(name===previous||name==='idle')continue
     previous=name
     ids.push(id)
     stamps.push(stamp)
-    labels.push(storm?(age<-.14?'起跳':age<0?'引拍':age<.045?'击球':age<.15?'随挥':stamp<landing()?'收拍':'落地'):
+    labels.push(frog&&ground?(age<0?'引拍':age<.045?'击球':age<.18?'随挥':age<.36?'定势':'收拍'):storm||frog?(age<-.14?'起跳':age<0?'引拍':age<.045?'击球':age<.15?'随挥':stamp<landing()?'收拍':'落地'):
       (mech?mechanical:phases)[name]??names[id])
   }
 }

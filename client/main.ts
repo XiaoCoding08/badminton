@@ -4,6 +4,7 @@ import {playStrike,playThunder} from './racketAudio'
 import Phaser from 'phaser'
 import './style.css'
 import './selection.css'
+import {canLaugh} from '../characters/naiwa/skill'
 import {Court,DETAIL} from './game'
 import {prepareHighlight} from './ultimate'
 import {createMeter,meterState} from './meters'
@@ -104,6 +105,8 @@ court.playEffect=(e,impact,caster)=>{
   }
   if(e==='field'){
     for(let i=0;i<5;i++)beep(160+i*24,.12,i*.052,68)
+  }else if(e==='awaken'&&caster==='naiwa'){
+    return // Keep the existing contact cue, without the storm sound.
   }else if(e==='awaken'&&caster==='engineer'){
     for(let i=0;i<3;i++)beep(135+i*78,.10,i*.055,410+i*110)
     beep(125,.23,.155,55)
@@ -408,6 +411,7 @@ el('#full').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>expand(!!document.fullscreenElement))
 const meters=el('#meters')
 const updateMeter=Array.from(meters.querySelectorAll<HTMLElement>(':scope > div'),createMeter)
+const encoreHints=document.querySelectorAll<HTMLElement>('.encoreHint')
 court.report=()=>{
   if(court.atMenu)return
   const m=court.match
@@ -426,10 +430,19 @@ court.report=()=>{
   stats.hidden=!practice
   meters.hidden=dialog==='room'
   court.orderedPlayers.forEach((p,i)=>{
-    if(practice&&i)return
+    const prompt=encoreHints[i]
+    if(practice&&i){
+      prompt.textContent=''
+      return
+    }
     const remote=court.online?p.side!==court.online.side:i===1&&!!court.partner
     const keys=remote?null:names[court.online?0:i]
-    updateMeter[i](meterState(p,keys,!!practice||m.phase==='play'))
+    const available=p.hero==='naiwa'?canLaugh(m,p):!!practice||m.phase==='play'
+    const meter=meterState(p,keys,available,m.isReceivingServe(p))
+    updateMeter[i](meter)
+    const text=meter.encoreHint??''
+    court.encoreHints[p.side]=text
+    if(prompt.textContent!==text)prompt.textContent=text
     if(!i)showSkillKey(p.hero??'storm')
   })
   if(practice){
@@ -504,7 +517,7 @@ window.addEventListener('keydown',e=>{
   const k=bindings[side].indexOf(e.code)
   if(k<3||mode!=='duo')caps.get(e.code)?.classList.add('pressed')
   if(k===2)court.inputs[side].jump=true
-  if(k===5&&court.orderedPlayers[side].hero==='storm')court.inputs[side].ultimate=true
+  if(k===5&&['storm','naiwa'].includes(court.orderedPlayers[side].hero??''))court.inputs[side].ultimate=true
   if(k===3||k===4)court.inputs[side].shot=k===3?'clear':'drop'
 })
 window.addEventListener('keyup',e=>{

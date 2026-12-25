@@ -11,19 +11,20 @@ const clear={dir:0,shot:'clear'}
 function reply(side,kind,active=true){
   const m=new Match(1-side,lineup,1)
   if(active)m.startCharged(m.players[side])
-  const at=kind==='smash'?109:128
+  const jump=kind==='smash'||kind==='jumpDrop'
+  const at=jump?109:128
   for(let tick=0;tick<=at;tick++){
     const input=[empty(),empty()]
     if(!tick)input[1-side]=clear
-    if(kind==='smash'&&tick===75)input[side].jump=true
-    if(tick===at)input[side]={dir:0,shot:kind==='drop'?'drop':'clear'}
+    if(jump&&tick===75)input[side].jump=true
+    if(tick===at)input[side]={dir:0,shot:kind==='drop'||kind==='jumpDrop'?'drop':'clear'}
     m.step(input)
   }
   assert.equal(m.rally,2)
   return m
 }
 
-for(const kind of ['clear','drop'])test(kind+' decoys share contact, clear the net and mirror without changing the real shot',()=>{
+for(const kind of ['clear','drop','jumpDrop'])test(kind+' decoys share contact, clear the net and mirror without changing the real shot',()=>{
   const left=reply(0,kind),right=reply(1,kind),plain=reply(0,kind,false)
   assert.equal(left.players[0].hand.length,0)
   assert.equal(left.ball.skill,'magician')
@@ -53,17 +54,17 @@ for(const kind of ['clear','drop'])test(kind+' decoys share contact, clear the n
   assert.equal(left.server,plain.server)
   for(const g of start)assert.ok(Math.abs(g.landing-left.ball.x)>30)
 })
-test('decoys fade early and leave the real shuttle alone before half-flight',()=>{
-  for(const kind of ['clear','drop']){
+test('ground and jumping drops reveal the real shuttle earlier than clears',()=>{
+  for(const kind of ['clear','drop','jumpDrop']){
     const m=reply(0,kind),b=m.ball
-    const [start,end]=[.24,.46]
+    const [start,end]=kind==='clear'?[.24,.46]:[.15,.32]
     let previous=1,fading=false
     while(m.phase==='play'){
       const progress=b.ticks*STEP/b.duration,alpha=illusionOpacity(b)
       assert.ok(alpha>=0&&alpha<=previous)
-      if(progress<start)assert.equal(alpha,1)
-      if(progress>(start+end)/2)assert.ok(alpha<=.5)
-      if(progress>=end)assert.equal(alpha,0)
+      if(progress<=start)assert.equal(alpha,1)
+      else if(progress>=end)assert.equal(alpha,0)
+      else assert.ok(Math.abs(alpha-(1-(progress-start)/(end-start)))<1e-9)
       if(alpha>0&&alpha<1)fading=true
       previous=alpha
       m.step(idle)
@@ -71,6 +72,12 @@ test('decoys fade early and leave the real shuttle alone before half-flight',()=
     assert.ok(fading)
     assert.equal(previous,0)
   }
+})
+test('defensive blocks keep the original fade even though they share the drop flag',()=>{
+  const b={...reply(0,'drop').ball,defence:'drop',duration:100*STEP}
+  assert.equal(illusionOpacity({...b,ticks:23}),1)
+  assert.ok(Math.abs(illusionOpacity({...b,ticks:35})-.5)<1e-9)
+  assert.equal(illusionOpacity({...b,ticks:47}),0)
 })
 test('serve keeps a card, the next ground return spends it and an ordinary counter clears the illusion',()=>{
   const m=new Match(0,lineup,1)

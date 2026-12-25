@@ -9,7 +9,7 @@ import { Partner } from '../core/partner.ts'
 import {choices,isChoice} from '../characters/registry.ts'
 
 test('draft has one entry per hero and needs no costume selection',()=>{
-  assert.deepEqual(choices,[{hero:'storm'},{hero:'magician'},{hero:'engineer'}])
+  assert.deepEqual(choices,[{hero:'storm'},{hero:'magician'},{hero:'engineer'},{hero:'naiwa'}])
   for(const pick of choices)assert.ok(isChoice(pick))
   for(const pick of [null,{},'storm',{hero:'unknown'},{hero:'toString'}])assert.equal(isChoice(pick),false)
 })

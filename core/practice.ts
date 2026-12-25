@@ -77,6 +77,8 @@ export class Practice extends Match {
       this.record=Math.max(this.record,++this.streak)
       this.result='回球成功'
     }else{
+      // The next feed stands in for the opponent’s return. A miss ends it.
+      this.players[0].encore=false
       this.streak=0
       this.players[0].lastLane=0
       this.result=this.last===1?'漏接':reason
@@ -91,6 +93,9 @@ export class Practice extends Match {
     this.delay=this.wait=.78/power[this.settings.speed]
     this.queue()
   }
+
+  // Machine feeds stand in for rally shots, including the first feed.
+  override isReceivingServe(){return false}
 
   // One continuous session, including reloads. Only the human has inputs.
   protected override canStartField(){return true}

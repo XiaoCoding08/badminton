@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奶蛙 · 捧腹大笑 | 择机回球</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffda69;--mute:#a4b4cd;--ice:#68ebd6;--line:#2a3a56}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 25%,#172d4b,transparent 70%),#080f1f;color:#f5f8ff;font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1060px,96vw,150vh);margin:auto;padding:2.4vh 0}
+button{font:inherit;font-weight:650;color:inherit;cursor:pointer;touch-action:manipulation;border:1px solid transparent;background:transparent;border-radius:8px;padding:8px 15px;transition:background .14s,color .14s}
+button:hover{background:#30466a}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+header,nav,section,footer,.scene,.tools,.actions,.brand{display:flex;align-items:center;gap:12px}
+header,section,footer{justify-content:space-between}
+.brand svg{width:46px;fill:var(--gold)}
+h1{font-size:clamp(22px,2.65vw,32px);letter-spacing:.04em;margin:0;font-weight:950;font-style:italic}
+h1 em{color:var(--gold)}
+small{font:750 11px/1.2 system-ui;letter-spacing:.21em;color:var(--mute)}
+nav{background:#0b1527;border:1px solid var(--line);border-radius:11px;padding:4px;gap:2px}
+nav button{color:var(--mute)}
+nav button[aria-pressed=true]{color:#172137;background:var(--gold)}
+.scene{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 12px}
+.scene button{background:#14223a;border-color:var(--line);padding:11px 8%;color:#dee9ff;display:flex;align-items:center;gap:10%;text-align:left}
+.scene svg{width:25%;max-width:60px;flex:none;color:#84a5ca}
+.scene button:hover{border-color:#7f9bc5}
+.scene button[aria-pressed=true]{background:linear-gradient(115deg,#483826,#28283a);color:var(--gold);border-color:#e9b453}
+.scene button[aria-pressed=true] svg{color:var(--gold)}
+.scene span{display:block;color:var(--mute);font-weight:500;font-size:12px}
+.stage{position:relative;overflow:hidden;border-radius:13px;border:1px solid #354765;background:#12203a;box-shadow:0 16px 36px #0003}
+canvas{display:block;width:100%;aspect-ratio:480/252}
+section{position:absolute;top:0;left:0;width:100%;padding:1.35% 2%;font-weight:800;background:linear-gradient(#081327ed,#0a1835cc 63%,transparent);padding-bottom:3%;pointer-events:none;font-size:clamp(12px,1.65vw,18px)}
+section>div{width:30%}
+section>div:last-child{text-align:right}
+section b{color:var(--gold);white-space:nowrap;display:block;text-align:center;font-size:1.09em}
+section span{font-weight:600;color:#cce1f7;font-size:.78em;margin-left:9px}
+#bar{width:78%;height:5px;background:#425574;margin-top:5px;transform:skew(-20deg)}
+#bar i{display:block;height:100%;background:var(--gold);box-shadow:0 0 10px #ffb32777}
+#right{display:block;color:var(--ice);margin:0}
+.tools{gap:6px;padding:7px 10px;background:#111f35}
+.tools button{font-size:14px;padding:5px 10px;background:#20324e}
+.tools button:hover{background:#344d70}
+.tools #speed{color:var(--ice);min-width:58px}
+input{accent-color:var(--gold);min-width:20px;flex:1;cursor:pointer;margin:0 10px}
+footer{padding:14px 2px;min-height:74px}
+#prediction{color:var(--gold);min-width:6em;text-align:center}label{font-weight:700;margin-left:8px}input:disabled{opacity:.4}#help{color:#c4d1e7}
+#help b{color:var(--gold)}
+.actions{gap:6px}
+.actions button{background:#2a4060;padding:10px 19px;user-select:none;white-space:nowrap}
+.actions #cast,.actions #hit{background:var(--gold);color:#111c31}
+.actions button:active{transform:translateY(2px)}
+[hidden]{display:none!important}
+@media(max-width:750px){
+main{width:96vw;padding:14px 0}header,footer{flex-wrap:wrap;gap:8px}.brand svg{width:34px}
+nav button{padding:6px 10px;font-size:13px}
+.scene{gap:4px;margin:10px 0}.scene button{padding:8px 0;justify-content:center;text-align:center;font-size:13px}.scene span{font-size:11px}.scene svg{display:none}
+.tools{gap:3px;padding:6px 3px;font-size:11px}.tools label{margin-left:2px}#prediction{min-width:4em}.tools input{margin:0 2px}.tools button{padding:4px 6px;font-size:12px}.tools #speed{min-width:44px}
+section{font-size:11px;gap:0}section span{font-size:10px;margin-left:4px}#bar{height:3px;margin-top:1px}
+footer{font-size:13px;justify-content:center}small{font-size:10px}
+}
+</style>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M1 17h5v10H1zm9-8h5v26h-5zM19 1h6v42h-6zm10 12h5v18h-5zm9-6h5v30h-5z" transform="skewX(-9) translate(4)"/></svg>
+<div><small>奶蛙　 /　 主动技能试打</small><h1><em>捧腹大笑</em></h1></div></div>
+<nav aria-label="模式"><button data-mode="watch">看演示</button><button data-mode="cast">亲自出手</button><button data-mode="receive">试接回球</button></nav>
+</header>
+<div class="scene" aria-label="选择来球"></div>
+<div class="stage">
+<canvas width="1440" height="756" aria-label="奶蛙在左侧拦截右侧魔术师打来的球"></canvas>
+<section>
+<div>奶蛙<span id="meter">笑意已满</span><div id="bar"><i></i></div></div>
+<b id="phase"></b>
+<div>幻牌魔术师<span id="right"></span></div>
+</section>
+<div class="tools">
+<button id="play">暂停</button><button id="again">重播</button>
+<label for="time">出手时机</label><input type="range" id="time" aria-label="自动出手时机" min="0" value="40" max="100"><strong id="prediction"></strong>
+<button id="speed">1×</button><button id="map">换球场</button>
+</div>
+</div>
+<footer>
+<div id="help"></div>
+<div class="actions"><button id="cast">L　捧腹大笑</button>
+<button id="left" aria-label="向左移动">←</button><button id="moveRight" aria-label="向右移动">→</button><button id="hit">J　回球</button></div>
+</footer>
+</main>
+<script>/*BUNDLE*/</script>
+</html>

@@ -1,3 +1,4 @@
+import {SMASH_NOTE,CLEAR_NOTE,DUET} from '../characters/naiwa/skill.ts'
 import {heroes} from '../characters/registry.ts'
 import type {Meter} from './meters.ts'
 
@@ -45,6 +46,64 @@ export function meterArt(view:Meter,slot:number){
  const team=(x:number)=>group('translate('+x+' 0)',path('M3 9H32L27 25H-2Z',side?'#bd2643':'#145bc5',side?'#ff878b':'#69c7ff',.8)+txt(15,21.7,side?'2P':'1P',white,12.5,'middle'))
  const title=(x:number,end:number,tint:string)=>team(x)+txt(x+36,22.5,heroes[hero].name,white,14.2)+txt(end,22.5,'',tint,14,'end','meterLabel')
  const ready=mode==='ready'
+ if(hero==='naiwa'){
+  const encore=mode==='encore',duet=view.duetNotes===DUET
+  defs+=grad('midnight','#424078','#241c48','#0b1028','#152654','#080921')+
+    grad('lapis','#76dfff','#376fce','#23379a','#0c1246')+
+    grad('ivory','#fffdec','#fff5c8','#dca861')+
+    grad('sunbeam','#fff8a3','#ffbf2e','#ff8d07','#b8560a')+
+    grad('sunNote','#fffed9','#ffed67','#ffb00d')+
+    grad('seaNote','#e1fffd','#57ffe7','#119cc4')+radial('sun','#ffbf22')
+  const frame='M20 3H101L111 6H221L239 1H276L299 16L292 43Q284 57 252 55H104L81 59L21 55Z'
+  body=path(frame,fill('midnight'),deep,4)+path(frame,'none',g,1.8)+
+    path('M42 6H101L111 9H63ZM214 7L241 1H280L275 6H241ZM32 51H253Q278 51 294 35Q287 57 254 55H88L72 59Z',g,deep,.8)+
+    path('M54 27H270L280 35L266 49H46Z',deep,'#cc934f',1.4)+
+    box(50,30,213,16,'#1c2351')+path('M58 43Q119 35 163 41T268 35','none','#4269ad',1.6)
+  // A continuous beam of light, independent of the duet and the piano trim.
+  body+=track(54,211,box(52,30,215,16,fill('sunbeam'))+
+    path('M52 37Q84 32 143 36T267 33V38Q211 43 145 39T52 41Z','#fff292')+
+    path('M52 39Q87 33 155 37T267 35','none','#fffde1',1.7)+
+    path('M53 31H267','none','#fffcdc',1)+
+    anim('glide',path('M10 47L25 29H48L32 47Z','#ffffdd87')),
+    glow(0,38,16,13,'sun')+path('M0 30V46','none','#fffaab',2)+shine(0,38,1.18))
+  body+=title(62,262,encore||ready?gold:white)+
+    repeat(5,i=>path('M132 '+(9+3*i)+'q12 7 25 2t20 -1','none','#beb8ff64',.85))+
+    flare(147,16,gold,.63)+shine(172,13,.54)+flare(158,21,white,.36)
+  // A short sweep of ivory keys turns upwards around the end of the frame.
+  body+=path('M245 53Q283 49 276 8L305 -4Q314 50 270 57Z',fill('midnight'),deep,3)+
+    path('M242 54Q281 48 276 8L305 -4Q314 50 270 57Z','none',g,2)+
+    group('translate(250 16)',
+      repeat(7,i=>group('rotate('+(i*10-17)+')',path('M29 -2.6L53 -4.7V4.7L29 2.6Z',fill('ivory'),deep,.7)))+
+      [0,1,3,4,5].map(i=>group('rotate('+(i*10-12)+')',box(28,-1.85,15,3.7,deep,.65)+
+        box(29,-1.5,13,.7,'#484066'))).join(''))+
+    path('M256 48Q282 34 276 7L307 -5L303 1L280 10Q282 38 256 48Z',g,deep,.9)+
+    path('M252 53Q297 53 305 13Q306 50 272 57L277 53Z',g,deep,1)+
+    group('translate(271 35)',path('M0 -13L4 -4L11 0L4 4L0 13L-4 4L-11 0L-4 -4Z',g,deep,1.5)+
+      flare(0,0,ready||encore?'#ffffd6':'#7064b9',1))
+  // Starry enamel and two offset noteheads sharing one beam. Either note
+  // can light up first. Keep the contour and stems legible when unlit.
+  body+=path('M63 47Q54 60 29 59Q6 58 1 39Q-4 18 12 7Q27 -6 48 4L66 -3Q55 7 61 18Q51 37 63 47Z',fill('midnight'),deep,3)+
+    path('M54 6Q25 -6 10 12Q-1 26 8 44Q19 61 49 50Q35 61 17 53Q-3 43 1 23Q8 -9 54 6Z',g)+
+    path('M8 25Q18 7 45 12Q32 1 21 9Q45 2 31 17Q22 25 8 25ZM4 43Q18 58 52 39Q68 34 78 49Q62 41 57 54Q46 68 16 60L25 56Q11 57 4 43Z',fill('lapis'),deep,1.4)+
+    path('M8 47Q20 57 46 45Q64 36 75 47Q65 43 58 50T37 59Q57 50 47 50Q23 59 8 47Z','#62ceeb')+
+    path('M8 49Q24 67 49 55C69 45 77 61 98 51Q86 63 62 58Q38 68 8 49Z',g,deep,1)+
+    flare(10,23,gold,.72)+flare(36,29,white,.38)+shine(17,7,.82)
+  const voice=(bit:number,x:number,y:number)=>{
+    const on=!!(view.duetNotes&bit),low=bit===CLEAR_NOTE
+    const color=on?fill(low?'seaNote':'sunNote'):'#626683'
+    return group('translate('+x+' '+y+')',
+      (on?glow(0,0,19,18,low?'cold':'sun'):'')+
+      path('M5 0V-24H9V-1Z',color,deep,1.25)+
+      group('rotate(-21) scale(1.25 1)',circ(0,0,7.3,color,deep,1.8)+
+        path('M-5 0Q-3 -6 4 -4','none',on?white:'#9399bb',1.3))+
+      (on?shine(-4,-5,.8):''))
+  }
+  body+=voice(SMASH_NOTE,21,39)+voice(CLEAR_NOTE,45,30)+
+    path('M26 22V13L54 3V12Z',duet?fill('ivory'):g,deep,1.7)+
+    path('M28 14L52 5','none','#fff7c4',1.3)
+  if(duet||encore)body+=anim('power',glow(43,10,21,9,'sun')+shine(53,4,1.05)+shine(265,48,.8))
+  if(ready||encore)body+=shine(271,35,1.36)+shine(294,4,.72)
+ }
  if(hero==='storm'){
   const active=mode==='field'||mode==='spent',prime=mode==='field'
   const hot=ready,lit=hot?'hot':'cold',light=hot?'#ffdb68':'#4cf4ff',tone=hot?amber:ice

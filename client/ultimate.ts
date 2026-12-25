@@ -1,4 +1,5 @@
 import {FLOOR,CUT_IN_TICKS,REAL_STEP,type Match,type Player} from '../core/match'
+import encoreUrl from '../characters/naiwa/assets/highlights/encore.webp'
 import judgmentUrl from '../characters/storm/assets/highlights/judgment.png'
 import finaleUrl from '../characters/magician/assets/highlights/grand-finale.png'
 import overdriveUrl from '../characters/engineer/assets/highlights/overdrive.png'
@@ -9,6 +10,7 @@ import {presentation} from '../characters/presentation'
 import {mix} from '../characters/common/jump'
 
 const illustrations={
+  naiwa:{url:encoreUrl,x:.69,y:.435,title:'STARRY DUET'},
   storm:{url:judgmentUrl,x:.70,y:.5,title:'DIVINE JUDGMENT'},
   magician:{url:finaleUrl,x:.69,y:.55,title:'GRAND FINALE'},
   engineer:{url:overdriveUrl,x:.74,y:.56,title:'FULL THROTTLE'}
@@ -24,6 +26,7 @@ async function warmHighlight(hero:Hero,detail:number){
   image.decoding='async'
   image.src=illustrations[hero].url
   try{await image.decode()}catch{image=undefined}
+
   const c=surface(364*detail,192*detail)
   c.scale(detail,detail)
   const p:Caster={side:0,facing:1,x:110,height:55}
@@ -73,7 +76,10 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   const airborne=clamp(p.height/48)
   const h=span*.14*(1-exit)
   c.save()
-  c.translate(p.facing===1?0:480,93-12*airborne)
+  // The concert artwork has a higher eyeline. Clear the centre scoreboard
+  // even in midair, keeping shared portraits aligned with the other hero.
+  const inset=hero==='naiwa'?(1-shared)*(14+6*airborne):0
+  c.translate(p.facing===1?0:480,93-12*airborne+inset)
   c.scale(p.facing,1)
   c.transform(1,-.065+.034*airborne,0,1,0,0)
   c.globalAlpha*=clamp((1-t)/.3)*.94
@@ -130,7 +136,7 @@ function portrait(c:Ctx,hero:Hero,p:Caster,shared:number,t:number,dedicated=imag
   c.font='bold '+mix(7,6,shared)+'px Georgia, serif'
   c.fillText((p.side+1)+'P   /   '+special.title,0,-10)
   c.fillStyle='#fffcee'
-  c.font='900 '+mix(28,21,shared)+'px "Songti SC","STSong",serif'
+  c.font='900 '+(hero==='naiwa'?mix(24,18,shared):mix(28,21,shared))+'px "Songti SC","STSong",serif'
   c.fillText(heroes[hero].highlight,0,mix(18,13,shared))
   c.restore()
   c.strokeStyle=accent

@@ -23,7 +23,7 @@ button[aria-pressed=true],#toggle{color:#121b31;background:var(--yellow);border-
 nav button{transform:skew(-9deg);height:3.65cqw;padding:0 1.8cqw}
 nav span{transform:skew(9deg)}
 html:not([data-hero="engineer"]) [data-mode="idle"],[data-hero="storm"] [data-mode="lift"]{display:none}
-:is([data-hero="engineer"],[data-hero="magician"]) nav button{padding-inline:1.15cqw}
+:is([data-hero="engineer"],[data-hero="magician"],[data-hero="naiwa"]) nav button{padding-inline:1.15cqw}
 .stage{position:relative;isolation:isolate;overflow:hidden;background:#0a1433;box-shadow:0 0 0 .19cqw #374b6c;border-radius:.7cqw}
 canvas{display:block;image-rendering:pixelated}
 #scene{width:100%;aspect-ratio:1440/642}#scene canvas{width:100%!important;height:100%!important}
@@ -38,7 +38,8 @@ canvas{display:block;image-rendering:pixelated}
 svg{width:1.7cqw;height:1.7cqw;fill:currentColor}
 h1 svg{width:2.85cqw}
 [data-hero="engineer"] h1::before{content:"⚙";font:3cqw/1 sans-serif;color:#ffad46}
-:is([data-hero="engineer"],[data-hero="magician"]) h1 svg{display:none}
+:is([data-hero="engineer"],[data-hero="magician"],[data-hero="naiwa"]) h1 svg{display:none}
+[data-hero="naiwa"] h1::before{content:"♫";font:3cqw/1 Georgia;color:var(--yellow)}
 [data-hero="magician"] h1::before{content:'♠';font:3.2cqw/1 Georgia;color:var(--yellow)}
 .controls{justify-content:space-between;margin:1.55cqw 0 1.3cqw}
 .controls .icon{width:3.85cqw;padding:0}

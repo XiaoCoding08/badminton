@@ -77,6 +77,8 @@
       <div role="img"></div>
       <div role="img"></div>
     </div>
+    <output class="encoreHint"></output>
+    <output class="encoreHint"></output>
     <button id="latency" hidden title="联机诊断 (N)" aria-keyshortcuts="N" aria-controls="networkPanel" aria-expanded="false"></button>
     <section id="titleScreen" aria-label="羽球对决 主菜单">
       <img id="poster" src="/assets/shuttle-duel.webp" alt="羽球对决" draggable="false" fetchpriority="high">
@@ -111,6 +113,7 @@
       <div class="panorama">
         <img id="stormArt" alt="" draggable="false" hidden>
         <img id="magicianArt" alt="" draggable="false" hidden>
+        <img id="naiwaArt" alt="" draggable="false" hidden>
         <img id="engineerArt" alt="" draggable="false" hidden>
       </div>
       <div class="skillBar">
@@ -122,7 +125,7 @@
           <span id="highlightEffect"></span>
         </div>
         <div class="skillControls">
-          <span id="manualSkill">对打时按 <kbd id="ultimateKey"></kbd> 开雷场</span>
+          <span id="manualSkill">对打时按 <kbd id="ultimateKey"></kbd> <span id="skillVerb">开雷场</span></span>
           <span id="cardSkill" hidden></span>
           <span id="passiveSkill" hidden></span>
           <span id="cpuSkill" hidden></span>
