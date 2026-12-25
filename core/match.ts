@@ -1,3 +1,4 @@
+import {canLaugh,laugh,laughAttack,laughState} from '../characters/naiwa/skill.ts'
 import {DRAW_COST,deckState,deal,spend,toss,warp,isJoker,RELAY_TICKS,relayBonus} from '../characters/magician/cards.ts'
 import {SMASH_LIFT,smashPath,smashSample,type SmashPath} from './smash.ts'
 import {heroes,type Hero,type Lineup} from '../characters/registry.ts'
@@ -28,7 +29,7 @@ export type Input = { dir: number, jump?: boolean, ultimate?:boolean, shot?: Sho
 export const empty = (): Input => ({dir: 0})
 const clamp = (x:number, low:number, high:number) => Math.max(low, Math.min(x, high))
 function player(side: Side, hero?: Hero) {
-  return { ...stormState(), side, hero, rage:0, ...deckState(), pursuit:false, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
+  return { ...stormState(), side, hero, rage:0, ...deckState(), ...laughState(), pursuit:false, stun:0, knock:0, slow:0, cutIn:0, x: side ? 365 : 115, height:0, vy:0, run:0, facing:side ? -1 : 1,
     swing:0, buffer:0, recovery:0, shot:'clear' as Shot, angle:0, points:0 }
 }
 // Each cast has its own visual timer. It never gates simulation or input.
@@ -109,6 +110,35 @@ export class Match {
     return 'clean'
   }
 
+  private receive(p:Player){
+    const b=this.ball
+    if(!b.skill)return
+    heroes[b.skill].ability.onReceive?.(p,b.smash)
+    if(b.skill==='engineer'&&!b.followUp)this.players[this.last].pursuit=true
+  }
+
+  isReceivingServe(p:Player){
+    return this.phase==='ready'?p.side!==this.server:
+      this.phase==='play'&&this.rally===1&&p.side!==this.last
+  }
+
+  // Lock the return at the current position before the wind-up. Reuse the
+  // match's placed clear and normal smash, without starting a racket swing.
+  castLaugh(p:Player){
+    if(!canLaugh(this,p))return false
+    const b=this.ball,smash=laughAttack(b,p.facing)
+    this.receive(p)
+    if(laugh(p,smash)){
+      p.cutIn=CUT_IN_TICKS
+      this.events.push('awaken')
+    }
+    Object.assign(b,shuttle(),{x:b.x,y:b.y,skill:'naiwa',quality:smash?'normal':'placed'})
+    p.shot='clear'
+    this.fly(p,{smash,placed:!smash,contact:smash?'clean':null})
+    this.contact(p,smash?'smash':'clear')
+    return true
+  }
+
   private launch(p:Player, serve:boolean, receiveY=this.ball.y) {
     const b = this.ball
     const airborne = !serve && p.height>7
@@ -135,9 +165,10 @@ export class Match {
       ahead>=0 && ahead<=38 && height>=34 && (!airborne || slice))
     b.defence=defence
     // Apply the incoming effect before the return replaces the shuttle's skill.
-    if(!serve&&b.skill){
-      heroes[b.skill].ability.onReceive?.(p,b.smash)
-      if(b.skill==='engineer'&&!b.followUp)this.players[this.last].pursuit=true
+    if(!serve){
+      this.receive(p)
+      // A normal racket return spends the opportunity, even on a weak shot.
+      p.encore=false
     }
     b.skill=null
     b.judgment=false
@@ -156,7 +187,7 @@ export class Match {
         const card=p.hero==='magician'?spend(p):undefined
         if(card==='N')b.skill='magician'
         const base=p.hero==='magician'?5:7
-        this.gain(p,base+(perfect?4:block?6:0))
+        this.gain(p,b.followUp?chargeLimit(p):base+(perfect?4:block?6:0))
         if(card&&isJoker(card)){
           toss(b,p,card==='B')
           if(b.blackGold){
@@ -208,7 +239,7 @@ export class Match {
     const end = FLOOR - 3
     const highClear = !serve && !weak && !smash && p.shot==='clear'
     const pop = defence==='drop' && weak
-    const peak = pop ? Math.min(cannonBlock?70:84,b.y) : highClear ? (placed ? 48 : 53) : 55
+    const peak = b.skill==='naiwa' ? Math.min(b.y,48) : pop ? Math.min(cannonBlock?70:84,b.y) : highClear ? (placed ? 48 : 53) : 55
     const maxArc = (Math.sqrt(b.y-peak) + Math.sqrt(end-peak)) ** 2
     const returnLift = 410 - Math.max(0,145-b.y)*2.7
     const {depth,distance,time,drag,lift} =
@@ -256,7 +287,7 @@ export class Match {
   }
 
   private contact(p:Player,event:Event){
-    this.finishSwing(p)
+    if(this.ball.skill!=='naiwa')this.finishSwing(p)
     this.phase = 'play'
     this.last = p.side
     this.rally++
@@ -281,6 +312,7 @@ export class Match {
       if(p.hero!=='storm')this.gain(p,p.side===winner?8:15)
       Object.assign(p,stormState())
       p.pursuit=false
+      p.encore=false
       p.slow=p.knock=p.stun=0
     }
     this.phase = ++this.players[winner].points === WIN_SCORE ? 'over' : 'point'
@@ -292,7 +324,10 @@ export class Match {
 
   step(inputs:Input[]) {
     this.events.length = 0
-    for(const p of this.players)if(p.cutIn)p.cutIn--
+    for(const p of this.players){
+      if(p.cutIn)p.cutIn--
+      if(p.wave)p.wave--
+    }
     if (this.pending) {
       if (--this.pending.left <= 0) this.confirm(this.pending.winner,this.pending.reason)
       return
@@ -301,7 +336,7 @@ export class Match {
     if (this.phase === 'point') {
       this.delay -= STEP
       if (this.delay <= 0) {
-        this.players = this.players.map(p=>({...player(p.side,p.hero),points:p.points,rage:p.rage,hand:p.hand,draws:p.draws,misses:p.misses,jokers:p.jokers}))
+        this.players = this.players.map(p=>({...player(p.side,p.hero),points:p.points,rage:p.rage,hand:p.hand,draws:p.draws,misses:p.misses,jokers:p.jokers,duetNotes:p.duetNotes}))
         this.phase = 'ready'
         this.ball = shuttle()
         this.rally = 0
@@ -365,6 +400,8 @@ export class Match {
       return
     }
     const b = this.ball
+    const receiving=this.players[1-this.last]
+    if(inputs[receiving.side].ultimate&&this.castLaugh(receiving))return
     const prev = b.x, prevY = b.y
     b.ticks++
     const decay = Math.exp(-b.drag*STEP)

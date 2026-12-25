@@ -4,12 +4,13 @@ import {Match} from '../core/match.ts'
 import {FIELD,startField} from '../characters/storm/skill.ts'
 import {deal,spend} from '../characters/magician/cards.ts'
 import {meterState} from '../client/meters.ts'
+import {SMASH_NOTE,CLEAR_NOTE,DUET} from '../characters/naiwa/skill.ts'
 import {meterArt} from '../client/meterArt.ts'
 
 const first=['A','D','W','J','K','L'],second=['←','→','↑','O','P','I']
 const player=hero=>new Match(0,[hero,hero],1).players[1]
 test('charging captions show rounded percentages of each bar, without changing fill precision',()=>{
-  for(const [hero,label,limit] of [['storm','天威',100],['engineer','充能',100],['magician','抽牌',34]]){
+  for(const [hero,label,limit] of [['storm','天威',100],['engineer','充能',100],['naiwa','笑意',100],['magician','抽牌',34]]){
     const p=player(hero)
     for(const amount of [0,limit/2,24,limit-1]){
       p.rage=amount
@@ -114,4 +115,46 @@ test('all crystals stay lit until the black joker is spent, then reveal the refi
   deal(p,0)
   assert.equal(view().jokers,1)
   assert.equal(view().cards,'J')
+})
+
+test('a full frog sees the serve restriction in place of a ready skill and keeps both notes',()=>{
+  const p=player('naiwa')
+  Object.assign(p,{rage:100,duetNotes:DUET})
+  for(const keys of [first,second]){
+    const v=meterState(p,keys,false,true)
+    assert.deepEqual([v.label,v.mode,v.progress,v.duetNotes],['接发球禁用','charge',1,DUET])
+    assert.equal(meterState(p,keys,true,false).label,keys[5]+' 星夜二重奏')
+  }
+  assert.equal(meterState(p,null,false,true).label,'星夜二重奏')
+  p.rage=90
+  assert.equal(meterState(p,first,false,true).label,'笑意 90%')
+})
+
+test('encore prompts show the local key only while a free return is legal',()=>{
+  const p=player('naiwa')
+  assert.equal(meterState(p,first,true).encoreHint,undefined)
+  p.encore=true
+  assert.equal(meterState(p,first,false).encoreHint,'免费再笑一次')
+  assert.equal(meterState(p,first,true).encoreHint,'按 L 再笑一次')
+  assert.equal(meterState(p,second,true).encoreHint,'按 I 再笑一次')
+  assert.equal(meterState(p,null,true).encoreHint,undefined)
+  p.encore=false
+  assert.equal(meterState(p,first,false).encoreHint,undefined)
+})
+
+test('naiwa: both seats see distinct notes without changing charge or revealing remote controls',()=>{
+  const p=player('naiwa')
+  const variants=new Set()
+  for(const duetNotes of [0,SMASH_NOTE,CLEAR_NOTE,DUET]){
+    Object.assign(p,{duetNotes,rage:47})
+    const local=meterState(p,first,true),remote=meterState(p,null,false)
+    assert.equal(local.progress,.47)
+    assert.equal(local.duetNotes,duetNotes)
+    assert.equal(remote.duetNotes,duetNotes)
+    variants.add(meterArt(local,0))
+  }
+  assert.equal(variants.size,4)
+  p.rage=100
+  assert.equal(meterState(p,second,true).label,'I 星夜二重奏')
+  assert.equal(meterState(p,null,false).label,'星夜二重奏')
 })

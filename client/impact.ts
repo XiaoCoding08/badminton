@@ -6,13 +6,13 @@ export {strikeFor,ending,heavy,type Strike} from '../core/impact.ts'
 
 // Local play and animation previews can stop the scene clock directly.
 // Online play consumes the same ticks inside the replayable match instead.
-type StopOptions={machine?:boolean,palm?:boolean,overdrive?:boolean}
+type StopOptions={laugh?:boolean,machine?:boolean,palm?:boolean,overdrive?:boolean}
 export class HitStop {
   private left=0
   age=0
-  start(kind:Strike,age=0,{machine,palm,overdrive}:StopOptions={}){
+  start(kind:Strike,age=0,{machine,palm,overdrive,laugh}:StopOptions={}){
     this.age=age
-    this.left=machine||age>=STEP/2?0:contactTicks(kind,palm,overdrive)*STEP
+    this.left=machine||age>=STEP/2?0:contactTicks(kind,palm,overdrive,laugh)*STEP
   }
   advance(dt:number){
     this.age+=dt
@@ -23,7 +23,7 @@ export class HitStop {
 }
 
 export type Impact={
-  kind:Strike,side:Side,x:number,y:number,t:number,direction:number,powered:boolean,palm:boolean,overdrive?:boolean,recoil?:boolean
+  kind:Strike,side:Side,x:number,y:number,t:number,direction:number,powered:boolean,laugh?:boolean,palm:boolean,overdrive?:boolean,recoil?:boolean
 }
 // Local to the striker at contact. The shuttle and player can both keep
 // moving during follow-through without dragging the racket back to the hit.
@@ -33,7 +33,7 @@ const palette:Record<Strike,string>={
   serve:'#ffdb60',clear:'#9adfff',drive:'#41bfff',drop:'#85ffce',slice:'#39ffbf',
   block:'#42fff4',smash:'#ff9d24',perfect:'#ff5424',weak:'#d8c9ed',floor:'#ffcc49',net:'#e2e6ff'
 }
-export const impactColor=(hit:Impact)=>hit.overdrive||hit.recoil?'#ff952e':hit.powered?'#54f5ff':palette[hit.kind]
+export const impactColor=(hit:Impact)=>hit.laugh?(hit.kind==='smash'?'#ffdb58':'#7effee'):hit.overdrive||hit.recoil?'#ff952e':hit.powered?'#54f5ff':palette[hit.kind]
 // Ellipse in the plane perpendicular to the outgoing shuttle.
 function ring(c:Ctx,x:number,y:number,angle:number,r:number,scale:number,color:string){
   const u=Math.cos(angle),v=Math.sin(angle)

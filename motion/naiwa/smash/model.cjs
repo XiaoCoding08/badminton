@@ -94,7 +94,10 @@ function render(t,pose=null){
      const r=h<217?outline[row][1]:lerp(outline[lo][1],outline[hi][1],h-lo)
      if(q<l||q>=r)return
      const exact=tex(h>=127?max(q,outline[row][0]+.5):q,h)
-     if(h<150){if(exact)draw(i,exact,1);return}
+     if(h<150){
+       if(exact)draw(i,pose?.face?pose.face(q,h,exact,r,tint):exact,1)
+       return
+     }
      const edge=min(q-l,r-q),a=(q-(l+r)/2)/((r-l)/2)
      const light=6.92-2.48*ease((h-174)/66)-1.36*a*a+.52*a-.95*ease((5-edge)/5)
      let c=ramp(gold,light)

@@ -99,7 +99,7 @@ test('expired and nonexistent rooms are rejected',async t=>{
 })
 test('cross-origin upgrade rejected',async t=>{
   const {origin}=await setup(t)
-  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v14',{origin:'https://other.invalid'})
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v19',{origin:'https://other.invalid'})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })
@@ -190,6 +190,20 @@ test('clients using the old reversal penalty cannot join stacking lightning matc
 test('clients using the three-card queue cannot join single-card matches',async t=>{
   const {origin}=await setup(t)
   const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v13',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+test('clients without the frog skill state cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play','shuttle-v14',{origin})
+  const [e]=await once(ws,'error')
+  assert.ok(e)
+})
+
+for(const version of ['shuttle-v15','shuttle-v16','shuttle-v17','shuttle-v18'])test(version+' clients with older frog or pursuit rules cannot join',async t=>{
+  const {origin}=await setup(t)
+  const ws=new WebSocket(origin.replace('http','ws')+'/play',version,{origin})
   const [e]=await once(ws,'error')
   assert.ok(e)
 })

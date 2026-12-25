@@ -9,12 +9,14 @@ import {engineerFrames} from '../characters/engineer/drafts.ts'
 import {gallery} from '../characters/magician/drafts.ts'
 import {tips as palms} from '../characters/engineer/tips.ts'
 import {tips as rackets} from '../characters/magician/tips.ts'
+import {actions as naiwa} from '../characters/naiwa/animation.ts'
 import {tracks,stormPose,landingAt} from '../characters/storm/animation.ts'
 import {anchors} from '../characters/storm/anchors.ts'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const actions={engineer,magician,storm:tracks}
+const actions={engineer,magician,storm:tracks,naiwa}
 const drafts={
+  naiwa:['run','ground','lift','smash','laugh'],
   storm:['emperor-sheet-v2.png','emperor-idle-v3.png'],
   magician:Object.values(gallery).map(frame=>frame.sheet+'.png'),
   engineer:Object.values(engineerFrames).map(frame=>frame.sheet+'.png')
@@ -29,8 +31,16 @@ for(const [id,hero] of Object.entries(heroes)){
     assert.ok(image&&!image.includes(' src='),'portrait is assigned after menu startup')
     assert.ok(hero.name&&hero.skill&&hero.description&&hero.tip)
     const images=sub=>readdirSync(new URL(sub+'/',dir)).filter(file=>/\.(png|webp)$/.test(file))
-    const sources=images('drafts')
-    for(const name of drafts[id])assert.ok(sources.includes(id+'-'+name),name)
+    if(id==='naiwa'){
+      for(const name of drafts.naiwa){
+        const file=name==='laugh'?'laugh/laugh.cjs':(name==='smash'?'smash':'court')+'/naiwa-'+name+'.png'
+        const src=readFileSync(new URL('../motion/naiwa/'+file,import.meta.url))
+        if(name!=='laugh')assert.deepEqual(src,readFileSync(new URL('sprites/naiwa-'+name+'.png',dir)))
+      }
+    }else{
+      const sources=images('drafts')
+      for(const name of drafts[id])assert.ok(sources.includes(id+'-'+name),name)
+    }
     assert.deepEqual(new Set(images('sprites')),new Set(Object.keys(actions[id]).map(k=>id+'-'+k+'.png')))
     for(const [sheet,frames] of Object.entries(actions[id])){
       const png=readFileSync(new URL('sprites/'+id+'-'+sheet+'.png',dir))
@@ -64,6 +74,7 @@ for(const [id,clips] of Object.entries(actions)){
     assert.equal(clips.run.length,16)
     assert.equal(clips.ground.length,24)
     assert.ok(Math.abs(clips.smash.length-36)<=2)
+    if(id==='naiwa')return // Timeline and poses are covered by naiwa.test.mjs.
     const pose={engineer:engineerPose,magician:magicianPose}[id]
     const base={id:11,height:0,vy:0,progress:0}
     const cycle=Array.from({length:96},(_,i)=>pose({...base,id:i/12|0,feet:i/12|0,progress:i%12/12}).name)

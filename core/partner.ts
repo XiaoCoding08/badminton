@@ -1,3 +1,4 @@
+import {canLaugh,laughAttack,SMASH_NOTE} from '../characters/naiwa/skill.ts'
 import { empty, FLOOR, STEP, type Input, type Match, type Shot } from './match.ts'
 import {heroes} from '../characters/registry.ts'
 import {isJoker} from '../characters/magician/cards.ts'
@@ -92,6 +93,11 @@ export class Partner {
     const input: Input = {dir}
     const cpu=m.players[1]
     if(receiving&&!cpu.stun&&cpu.hero==='storm'&&cpu.rage===100)input.ultimate=true
+    if(receiving&&canLaugh(m,cpu)){
+      // Take a near-net clear when it completes the duet.
+      if(cpu.duetNotes===SMASH_NOTE||laughAttack(m.ball,cpu.facing)||m.ball.smash||m.ball.vy>0&&m.ball.y>FLOOR-68)
+        return {dir,ultimate:true}
+    }
     // A capable partner can sidestep a telegraph, then return to the shot.
     if(this.level!=='easy'){
       const warning=m.zones.find(z=>z.target===1&&z.left>0&&z.left<52)

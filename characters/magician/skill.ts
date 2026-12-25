@@ -5,10 +5,13 @@ import type {Skill} from '../skill.ts'
 // The real ball keeps its normal flight. One visual decoy is derived below.
 export const skill:Skill={decoys:{opacity:illusionOpacity,positions:illusions}}
 
-// Keep the real shuttle alone for more than half the flight, even on a drop.
+// Reveal short attacking drops earlier. Defensive blocks also set b.drop.
 export function illusionOpacity(b:Match['ball']){
   if(b.skill!=='magician'||b.smash||!b.duration)return 0
-  return Math.max(0,Math.min(1,(.46-b.ticks*STEP/b.duration)/.22))
+  const progress=b.ticks*STEP/b.duration
+  const drop=b.drop&&!b.defence
+  const start=drop?.15:.24,end=drop?.32:.46
+  return Math.max(0,Math.min(1,(end-progress)/(end-start)))
 }
 
 // Rebuild the decoy from the instant of contact. This keeps rollback,

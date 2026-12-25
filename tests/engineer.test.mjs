@@ -91,7 +91,7 @@ test('only a clean smash spends a full meter, before earning this shot’s point
   assert.equal(p.rage,19)
 })
 
-test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
+test('a perfect pursuit refills immediately and the next smash spends it as a new first cannon',()=>{
   for(const i of [0,1]){
     const m=new Match(i,lineup),p=m.players[i],q=m.players[1-i]
     p.rage=100
@@ -105,7 +105,8 @@ test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
     receive(m,i)
     assert.equal(m.ball.followUp,true)
     assert.equal(m.ball.skill,'engineer')
-    assert.equal(p.rage,22)
+    assert.equal(p.rage,100)
+    assert.equal(m.events.filter(e=>e==='charged').length,1)
     assert.equal(p.pursuit,false)
     assert.equal(p.cutIn,CUT_IN_TICKS)
     assert.equal(m.events.filter(e=>e==='awaken').length,1)
@@ -117,10 +118,14 @@ test('a returned cannon offers one free +30% perfect smash, never a chain',()=>{
     assert.equal(m.ball.drop,false)
     assert.equal(q.knock,KNOCK)
     assert.equal(p.pursuit,false)
+    assert.equal(p.rage,100)
     receive(m,i)
-    assert.equal(m.ball.skill,null)
+    assert.equal(m.ball.skill,'engineer')
+    assert.equal(p.rage,11)
     assert.equal(m.ball.followUp,false)
     assert.ok(!m.events.includes('awaken'))
+    receive(m,1-i,'clear',0,17,37)
+    assert.equal(p.pursuit,true)
   }
 })
 
@@ -183,6 +188,7 @@ test('returning with a drop, clear or non-perfect smash ends pursuit, as does a 
       while(m.phase==='play')m.step(idle)
       assert.equal(m.phase,'point')
     }
+    assert.ok(p.rage<100)
     assert.equal(p.pursuit,false)
   }
 })
@@ -294,7 +300,7 @@ test('both peers see exactly one free cannon after a deep return despite delayed
           seen[peer.side]++
           assert.equal(m.rally,4)
           assert.equal(m.ball.followUp,true)
-          assert.equal(m.players[attacker].rage,22)
+          assert.equal(m.players[attacker].rage,100)
         }
         if(!peer.side)history.set(peer.tick,structuredClone(m.players))
       }

@@ -52,7 +52,7 @@
 | [雷霆帝君](characters/storm/DESIGN.md) | 以落雷压缩走位空间 | 可玩 · 万雷天牢 |
 | [幻牌魔术师](characters/magician/DESIGN.md) | 用幻影干扰判断，用王牌瞬移反攻 | 可玩 · 虚实之间 |
 | [天才机械师](characters/engineer/DESIGN.md) | 充满后自动强化扣杀，接回后以完美杀球追击 | 可玩 · 霸王重炮 |
-| [奶蛙](characters/naiwa/DESIGN.md) | 用笑声救险反击 | 独立动作预览 · 捧腹大笑待实装 |
+| [奶蛙](characters/naiwa/DESIGN.md) | 用笑声救险反击 | 可玩 · 捧腹大笑 |
 
 ## 维护约定
 

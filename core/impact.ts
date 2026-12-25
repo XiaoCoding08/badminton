@@ -1,3 +1,4 @@
+import {LAUGH_STOP} from '../characters/naiwa/skill.ts'
 import type {Event,Match} from './match.ts'
 
 export type Strike='serve'|'clear'|'drive'|'drop'|'slice'|'block'|'smash'|'perfect'|'weak'|'floor'|'net'
@@ -26,7 +27,8 @@ export function strikeFor(e:Event,m:Match):Strike|undefined{
 
 // Read the outgoing skill even when this shot spent the last charge.
 // A low powered smash counts as weak, but still carries the extra weight.
-export function contactTicks(kind:Strike,palm=false,overdrive=false){
+export function contactTicks(kind:Strike,palm=false,overdrive=false,laugh=false){
   if(ending(kind))return 0
+  if(laugh)return LAUGH_STOP
   return stopTicks[kind]+(palm?(heavy(kind)?2:1)+(overdrive?4:0):0)
 }

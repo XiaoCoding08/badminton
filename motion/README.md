@@ -7,7 +7,7 @@
 | 角色 | 制作入口 | 逐帧查看 |
 | --- | --- | --- |
 | 天才机械师 | [骨骼与掌心导出](engineer/game.cjs) · [切片源图](../characters/engineer/design/v1/pixel/机械师-战斗三视图-握肩带.png) | [跳杀](engineer/逐帧对照.html) · [正手](engineer/ground/逐帧对照.html) · [挑球](engineer/lift/逐帧对照.html) · [跑步](engineer/run/逐帧对照.html) |
-| 奶蛙 | [像素母稿](../characters/naiwa/design/v1/pixel/README.md) · [共用姿势曲线](naiwa/pose.cjs) | [跳杀](naiwa/smash/逐帧对照.html) · [正手、挑球和跑步](naiwa/court/逐帧对照.html) |
+| 奶蛙 | [像素母稿](../characters/naiwa/design/v1/pixel/README.md) · [共用姿势曲线](naiwa/pose.cjs) | [跳杀](naiwa/smash/逐帧对照.html) · [正手、挑球和跑步](naiwa/court/逐帧对照.html) · [捧腹大笑试打](naiwa/laugh/捧腹大笑.html) |
 | 雷霆帝君 | [部件合成与选帧](../characters/storm/drafts.ts) · [时序](../characters/storm/animation.ts) | 构建后打开 `dist/雷霆帝君-动作样板.html` |
 | 幻牌魔术师 | [共用骨架](magician/skeleton.cjs) · [三视图切片](magician/rig.cjs) · [实战选帧](../characters/magician/drafts.ts) | [跑步](magician/run/逐帧对照.html) · [跳杀](magician/smash/逐帧对照.html) · [正手](magician/ground/逐帧对照.html) · [原地挑球](magician/lift/逐帧对照.html) · 现行版见 `dist/幻牌魔术师-动作样板.html` |
 
@@ -29,12 +29,15 @@ node motion/engineer/game.cjs
 npm run sprites -- engineer
 ```
 
-**奶蛙**　[对照基准](naiwa/reference/)包含旧版跳杀图集和时序，供校验换腿、触点和前后差异。下列命令生成独立预览，不会注册角色或写入游戏图集。只有修改侧视原稿后才需要执行第一行。
+**奶蛙**　[对照基准](naiwa/reference/)包含旧版跳杀图集和时序，供校验换腿、触点和前后差异。先生成动作和独立试打，最后一行同步游戏图集。只有修改侧视原稿后才需要执行第一行。
 
 ```sh
 node characters/naiwa/design/v1/pixel/侧视母稿/export.cjs
 node motion/naiwa/smash/export.cjs
 node motion/naiwa/court/export.cjs
+node motion/naiwa/laugh/build.cjs
+node --experimental-strip-types motion/naiwa/laugh/check.mjs
+npm run sprites -- naiwa
 ```
 
 **幻牌魔术师**　在可加载 `@napi-rs/canvas` 且有 FFmpeg 的环境中运行下列命令。四个动作共用三视图和骨长，各自导出透明图集、关节坐标、逐帧页与预览视频。跑步按位移循环，导出时连续检查两轮支撑脚和循环接缝。三个击球动作共用预备姿势，检查触点、挥拍方向、脚步和裁边。挑球和正手均固定左脚和右脚前掌，挑球提跟幅度更小。独立导出不覆盖游戏资源。

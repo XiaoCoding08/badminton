@@ -10,6 +10,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 天才机械师 | [原画](engineer/assets/drafts/) | [4](engineer/assets/sprites/engineer-idle.png) | [16](engineer/assets/sprites/engineer-run.png) | [24](engineer/assets/sprites/engineer-ground.png) | [36](engineer/assets/sprites/engineer-smash.png) |
 | 幻牌魔术师 | [原画](magician/assets/drafts/) | [1](magician/assets/sprites/magician-idle.png) | [16](magician/assets/sprites/magician-run.png) | [24](magician/assets/sprites/magician-ground.png) | [36](magician/assets/sprites/magician-smash.png) |
+| 奶蛙 | [动作工程](../motion/naiwa/) | [正手首帧](naiwa/assets/sprites/naiwa-ground.png) | [16](naiwa/assets/sprites/naiwa-run.png) | [24](naiwa/assets/sprites/naiwa-ground.png) | [36](naiwa/assets/sprites/naiwa-smash.png) |
 | 雷霆帝君 | [原画](storm/assets/drafts/) | [1](storm/assets/sprites/storm-idle.png) | [32](storm/assets/sprites/storm-run.png) | [28](storm/assets/sprites/storm-ground.png) | [47](storm/assets/sprites/storm-smash.png) |
 
 机械师的[游戏版跳杀](engineer/smash.ts)取自[骨骼 V2](../motion/engineer/逐帧对照.html)。53 帧预览的第 30 帧对应游戏 36 格图集的第 22 格，实战按触点从第 22～25 格中选择。第 32 格开始落地，第 36 格切回预备。喷焰已经画进图集，游戏只负责场地位移和跳跃高度。
@@ -57,6 +58,10 @@
 改骨骼或动作曲线后，在能加载 `@napi-rs/canvas` 的 Node.js 24+ 环境运行 `node motion/engineer/game.cjs`。它使用标准三视图和各动作的采样函数，生成 `assets/drafts/engineer-rig-*.png` 与[格子和掌心坐标](engineer/rig.ts)。地面正手和跳杀的触球角度按游戏击球区校准，跳杀会先扣掉原图中的腾空位移。生成器还会核对预备姿势和落地复位帧。
 
 运行 `npm run sprites -- engineer` 只导出机械师。旧视频抽帧和四格草图保留作参考。已生成的素材可直接用于构建，无需重新渲染骨骼。
+
+### 奶蛙动作图集
+
+执行 [奶蛙制作命令](../motion/README.md) 更新原尺寸图集后，运行 `npm run sprites -- naiwa` 同步正手、[挑球](naiwa/assets/sprites/naiwa-lift.png)、跑步和跳杀，并从姿势曲线生成 [18 格捧腹大笑](naiwa/assets/sprites/naiwa-laugh.png)。时序与图集同时更新，保留 336 像素格子和脚底对齐点。
 
 ### 导出流程
 
